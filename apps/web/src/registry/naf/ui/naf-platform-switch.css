@@ -1,0 +1,271 @@
+/* ============================================================
+   طبقة التنقّل بين المنصات — حركتها كلها هنا.
+
+   هنا لا في المكوّن، على نمط ‎naf-platform-handoff.css‎: منصةٌ تكتب CSS
+   خاماً تستهلك الملف كما تستهلكه منصةُ React، فالحركة واحدة في الطرفين.
+
+   الهندسة: الدائرة مربّعٌ مدوَّر يملأ أصغرَ بُعدَي الشاشة، وكلُّ منصةٍ
+   خانةٌ عليها بزاوية ‎i / n‎ من الدورة. والخانة تُدار إلى زاويتها، ثم
+   تُدفع إلى المحيط، ثم تُدار عكساً فتقف أيقونتها قائمة. والدائرة تدور
+   كلّها، والأيقونة داخل كل خانة تدور عكسها بالسرعة نفسها — فتبقى قائمةً
+   طوال الدوران.
+
+   ولأن المنصتين المتحرّكتين خانتان داخل الدائرة الدوّارة نفسها، فالراجعة
+   تبلغ موضعها على المحيط حيثما كان في لحظة وصولها، والخارجة تبلغ المركز
+   أيّاً كانت زاوية خروجها. لا حساب لموضعٍ متحرّك في الشيفرة.
+
+   المُدَد كلها مشتقّة من سلّم الحركة في ‎naf-theme.css‎ — لا مدّة تُكتب
+   رقماً هنا:
+     الرحلة بين المركز والمحيط   ضعفُ ‎--motion-rise‎
+     عودة المنصة المفتوحة        ثلاثة أضعاف ‎--motion-rise‎ — أبطأ من خروج
+                                 الجديدة: تُرى وهي تغادر لا تختفي فجأة.
+                                 قرارٌ من صاحب المشروع.
+     دورة الدائرة الكاملة        ثمانيةُ أضعاف ‎--motion-breath‎
+     النبض حول المنصة الجديدة    ‎--motion-breath‎
+
+   والسطح زجاجٌ فوق الشاشة المفتوحة نفسها — لا خلفيةٌ جديدة: ‎--glass‎ مع
+   ‎--glass-filter‎ ولمعته، بمستوى الزجاج الذي اختاره القارئ في حسابه،
+   ويصير معتماً وحده لمن طلب تقليل الشفافية. قرارٌ من صاحب المشروع، وهو
+   السطح الرابع للزجاج في CLAUDE.md §٦.
+   والأيقونات على الزجاج بألوان البطاقة لا الشريط: الزجاج فاتحٌ في الوضع
+   الفاتح، ولون الشريط الفاتح عليه لا يُرى. الخانة ‎--card‎ وأيقونتها
+   ‎--foreground‎ وحدّها ‎--border‎، والمقصودة مقلوبة: ‎--foreground‎ سطحاً
+   و‎--background‎ أيقونة.
+   ============================================================ */
+
+.naf-switch {
+  --naf-switch-chip: var(--space-12);
+  --naf-switch-size: min(78vmin, calc(var(--space-12) * 11));
+  --naf-switch-r: calc(var(--naf-switch-size) / 2 - var(--naf-switch-chip) / 2);
+  --naf-switch-travel: calc(var(--motion-rise) * 2);
+  --naf-switch-leave: calc(var(--motion-rise) * 3);
+  --naf-switch-turn: calc(var(--motion-breath) * 8);
+  /* الأيقونة في المركز أكبر منها على المحيط — المقياس لا مقاسٌ ثانٍ. */
+  --naf-switch-focus: 2.25;
+  /* المنصات الأخرى على المحيط أخفت من المنصة المقصودة في المركز. */
+  --naf-switch-dim: 0.7;
+
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--glass-sheen), var(--glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  color: var(--foreground);
+  animation: naf-switch-veil var(--motion-enter) var(--motion-ease) both;
+}
+
+.naf-switch-orbit,
+.naf-switch-home {
+  grid-area: 1 / 1;
+}
+
+.naf-switch-orbit {
+  position: relative;
+  width: var(--naf-switch-size);
+  height: var(--naf-switch-size);
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  animation: naf-switch-spin var(--naf-switch-turn) linear infinite;
+}
+
+/* زاوية الخانة — نصيبُها من الدورة بترتيبها في الشريط. */
+.naf-switch-slot {
+  --naf-switch-a: calc(var(--naf-switch-i) / var(--naf-switch-n) * 1turn);
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: var(--naf-switch-chip);
+  height: var(--naf-switch-chip);
+  margin-block-start: calc(var(--naf-switch-chip) / -2);
+  margin-inline-start: calc(var(--naf-switch-chip) / -2);
+  opacity: var(--naf-switch-dim);
+  transform:
+    rotate(var(--naf-switch-a))
+    translateY(calc(var(--naf-switch-r) * -1))
+    rotate(calc(var(--naf-switch-a) * -1));
+}
+
+.naf-switch-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  box-shadow: var(--shadow-sm);
+  /* الدوران المعاكس للدائرة — الأيقونة قائمة طوال الدوران. */
+  animation: naf-switch-spin var(--naf-switch-turn) linear infinite reverse;
+}
+
+/* ── المنصات الأخرى: تظهر على المحيط تباعاً بترتيبها ── */
+
+.naf-switch-slot--rest {
+  animation: naf-switch-appear var(--motion-rise) var(--motion-ease) both;
+  animation-delay: calc(var(--motion-rise) * var(--naf-switch-i) / var(--naf-switch-n));
+}
+
+/* ── المنصة المفتوحة: من المركز إلى موضعها، تخفت وتصغر ── */
+
+.naf-switch-slot--from {
+  animation: naf-switch-return var(--naf-switch-leave) var(--motion-ease) both;
+  animation-delay: calc(var(--motion-rise) / 2);
+}
+
+/* ── المنصة الجديدة: من موضعها إلى المركز، تكبر وتضيء ──
+   تبدأ ما إن تبدأ الأولى رحلتها — بعد ربع عودتها، فتتقاطعان في الطريق
+   لا تتعاقبان. */
+
+.naf-switch-slot--to {
+  z-index: 1;
+  animation: naf-switch-depart var(--naf-switch-travel) var(--motion-ease) both;
+  animation-delay: calc(var(--motion-rise) / 2 + var(--naf-switch-leave) / 4);
+}
+
+.naf-switch-slot--to .naf-switch-chip {
+  animation:
+    naf-switch-spin var(--naf-switch-turn) linear infinite reverse,
+    naf-switch-light var(--naf-switch-travel) var(--motion-ease) both;
+  animation-delay: 0s, calc(var(--motion-rise) / 2 + var(--naf-switch-leave) / 4);
+}
+
+/* نبضٌ حول المنصة الجديدة بعد وصولها — الانتظار قائم، والحلقة تقول ذلك.
+   دائرةٌ فلا يغيّرها الدوران المعاكس للخانة. */
+.naf-switch-slot--to .naf-switch-chip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--foreground);
+  opacity: 0;
+  animation: naf-switch-ripple var(--motion-breath) var(--motion-ease) infinite;
+  animation-delay: calc(var(--motion-rise) / 2 + var(--naf-switch-leave) / 4 + var(--naf-switch-travel));
+}
+
+/* ── المركز نفسه حين يكون هو المفتوح: أيقونته تخفت حيث هي ── */
+
+.naf-switch-home {
+  width: var(--naf-switch-chip);
+  height: var(--naf-switch-chip);
+  animation: naf-switch-fade var(--naf-switch-leave) var(--motion-ease) both;
+  animation-delay: calc(var(--motion-rise) / 2);
+}
+
+.naf-switch-home .naf-switch-chip {
+  animation: none;
+}
+
+/* ── الإطارات ── */
+
+@keyframes naf-switch-veil {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes naf-switch-spin {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes naf-switch-appear {
+  from {
+    opacity: 0;
+    transform:
+      rotate(var(--naf-switch-a))
+      translateY(calc(var(--naf-switch-r) * -1))
+      rotate(calc(var(--naf-switch-a) * -1))
+      scale(0.4);
+  }
+  to {
+    opacity: var(--naf-switch-dim);
+    transform:
+      rotate(var(--naf-switch-a))
+      translateY(calc(var(--naf-switch-r) * -1))
+      rotate(calc(var(--naf-switch-a) * -1))
+      scale(1);
+  }
+}
+
+@keyframes naf-switch-return {
+  from {
+    opacity: 1;
+    transform:
+      rotate(var(--naf-switch-a))
+      translateY(0)
+      rotate(calc(var(--naf-switch-a) * -1))
+      scale(var(--naf-switch-focus));
+  }
+  to {
+    opacity: var(--naf-switch-dim);
+    transform:
+      rotate(var(--naf-switch-a))
+      translateY(calc(var(--naf-switch-r) * -1))
+      rotate(calc(var(--naf-switch-a) * -1))
+      scale(1);
+  }
+}
+
+@keyframes naf-switch-depart {
+  from {
+    opacity: var(--naf-switch-dim);
+    transform:
+      rotate(var(--naf-switch-a))
+      translateY(calc(var(--naf-switch-r) * -1))
+      rotate(calc(var(--naf-switch-a) * -1))
+      scale(1);
+  }
+  to {
+    opacity: 1;
+    transform:
+      rotate(var(--naf-switch-a))
+      translateY(0)
+      rotate(calc(var(--naf-switch-a) * -1))
+      scale(var(--naf-switch-focus));
+  }
+}
+
+/* المنصة الجديدة تنقلب ألوانها في رحلتها: سطحٌ بلون النصّ وأيقونةٌ بلون
+   الخلفية — الزوج نفسه معكوساً، فتباينه مضمونٌ في الوضعين. */
+@keyframes naf-switch-light {
+  to {
+    background: var(--foreground);
+    border-color: var(--foreground);
+    color: var(--background);
+  }
+}
+
+@keyframes naf-switch-ripple {
+  0%   { opacity: 0.6; transform: scale(1); }
+  100% { opacity: 0;   transform: scale(1.8); }
+}
+
+@keyframes naf-switch-fade {
+  from { opacity: 1; transform: scale(var(--naf-switch-focus)); }
+  to   { opacity: 0; transform: scale(0.6); }
+}
+
+/* من طلب تقليل الحركة يرى الحال الأخيرة بلا رحلة: الدائرة ساكنة، والمنصة
+   الجديدة في المركز مضيئة، والمفتوحة في موضعها. يبقى ظهور الطبقة وحده —
+   اختفاؤه يجعلها تقفز. وحذف الطبقة كلّها ليس بديلاً: الانتظار قائم. */
+@media (prefers-reduced-motion: reduce) {
+  .naf-switch-orbit,
+  .naf-switch-chip,
+  .naf-switch-slot--to .naf-switch-chip::after {
+    animation: none;
+  }
+  .naf-switch-slot--rest,
+  .naf-switch-slot--from,
+  .naf-switch-slot--to,
+  .naf-switch-home {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
+  /* الدوران المعاكس يسقط، والإضاءة تبقى حالاً أخيرة. */
+  .naf-switch-slot--to .naf-switch-chip {
+    animation: naf-switch-light 1ms both;
+  }
+}

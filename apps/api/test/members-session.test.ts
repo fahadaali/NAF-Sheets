@@ -65,8 +65,11 @@ describe('platform role and active state through the real naf-auth middleware', 
     expect(await json(await me())).toMatchObject({ user: { role: 'admin' } })
 
     // A change made directly in D1 (the console) shows as well: nothing caches it.
+    await env.DB.prepare(`UPDATE members SET role = 'viewer' WHERE user_id = ?1`).bind(member.id).run()
+    expect(await json(await me())).toMatchObject({ user: { role: 'viewer' } })
+    // A former «editor» row reads as «viewer» (migrations/0018 converts them all).
     await env.DB.prepare(`UPDATE members SET role = 'editor' WHERE user_id = ?1`).bind(member.id).run()
-    expect(await json(await me())).toMatchObject({ user: { role: 'editor' } })
+    expect(await json(await me())).toMatchObject({ user: { role: 'viewer' } })
 
     // Suspended: the very next request is refused by naf-auth itself.
     expect((await call(adminApp, 'PUT', `/api/admin/members/${member.id}`, { user: admin, body: { active: false } })).status).toBe(200)

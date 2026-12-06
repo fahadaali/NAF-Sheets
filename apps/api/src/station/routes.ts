@@ -48,7 +48,7 @@ import { GoogleError, googleErrorMessage } from './google'
 import { ensureChannel, googleFor, requestRun, type StationDeps } from './runner'
 import { getNames } from './store'
 
-const ADMIN_ONLY = 'هذا الإجراء مقصور على مسؤول المنصة. اطلبه من مسؤول المنصة.'
+const ADMIN_ONLY = 'هذه العملية تتطلب صلاحية مسؤول'
 
 function fail(c: Context<AppEnv>, status: 400 | 403 | 404 | 409 | 503, error: ApiErrorCode, message: string): Response {
   return c.json({ ok: false, error, message }, status)
@@ -325,7 +325,7 @@ export function stationRoutes(depsIn?: StationDeps): Hono<AppEnv> {
       .bind(id, ...tabIds)
       .all<{ title: string }>()
     if (taken.results.length > 0) {
-      return fail(c, 409, 'tab_already_linked', `التبويب «${taken.results[0]!.title}» مربوط في ربط آخر. التبويب الواحد يُربط مرة واحدة.`)
+      return fail(c, 409, 'tab_already_linked', `التبويب «${taken.results[0]!.title}» مربوط في ملف مربوط آخر. التبويب الواحد يُربط مرة واحدة.`)
     }
     const ctx = syncContext(c.env, deps())
     const project = await withServiceToken(ctx, (token) => readClient(ctx).projects.get(token, projectId))
@@ -338,7 +338,7 @@ export function stationRoutes(depsIn?: StationDeps): Hono<AppEnv> {
       const used = await c.env.DB.prepare(`SELECT bc_todolist_id FROM station_tabs WHERE bc_todolist_id IN (${listIds.map(() => '?').join(',')})`)
         .bind(...listIds)
         .all<{ bc_todolist_id: number }>()
-      if (used.results.length > 0) return fail(c, 409, 'list_already_linked', 'القائمة المختارة مربوطة بتبويب آخر. القائمة الواحدة يغذّيها تبويب واحد؛ اختر قائمة أخرى أو «قائمة جديدة».')
+      if (used.results.length > 0) return fail(c, 409, 'list_already_linked', 'القائمة المختارة مربوطة بتبويب آخر. القائمة الواحدة يغذّيها تبويب واحد؛ اختر قائمة أخرى أو «قائمة جديدة باسم التبويب».')
     }
     const choiceOf = new Map(choices.map((t) => [t.sheetId, t]))
 
@@ -410,7 +410,7 @@ export function stationRoutes(depsIn?: StationDeps): Hono<AppEnv> {
     )
       .bind(id)
       .first()
-    if (!link) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الربط، فربما فُكّ. حدّث الصفحة.')
+    if (!link) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الملف المربوط، فربما أُلغي ربطه. حدّث الصفحة.')
     const [tabs, problems, log, deleted] = await Promise.all([
       c.env.DB.prepare(`SELECT google_sheet_id, title, bc_todolist_id FROM station_tabs WHERE link_id = ?1 AND unlinked_at IS NULL ORDER BY rowid`).bind(id).all(),
       c.env.DB.prepare(`SELECT key, alert_json, first_seen, emailed_at FROM station_alerts WHERE link_id = ?1 AND resolved_at IS NULL ORDER BY first_seen`).bind(id).all<{ key: string; alert_json: string; first_seen: string; emailed_at: string | null }>(),
@@ -445,7 +445,7 @@ export function stationRoutes(depsIn?: StationDeps): Hono<AppEnv> {
     const r = await c.env.DB.prepare(`UPDATE station_links SET state = COALESCE(?2, state), roles_tab = COALESCE(?3, roles_tab), updated_at = ?4 WHERE id = ?1 AND unlinked_at IS NULL`)
       .bind(c.req.param('id'), state, rolesTab, new Date(deps().now()).toISOString())
       .run()
-    if (r.meta.changes !== 1) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الربط، فربما فُكّ. حدّث الصفحة.')
+    if (r.meta.changes !== 1) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الملف المربوط، فربما أُلغي ربطه. حدّث الصفحة.')
     if (state !== 'paused') await requestRun(c.env, c.req.param('id'), 'manual')
     return c.json({ ok: true })
   })
@@ -456,7 +456,7 @@ export function stationRoutes(depsIn?: StationDeps): Hono<AppEnv> {
     const link = await c.env.DB.prepare(`SELECT spreadsheet_id, bc_project_id FROM station_links WHERE id = ?1 AND unlinked_at IS NULL`)
       .bind(id)
       .first<{ spreadsheet_id: string; bc_project_id: number }>()
-    if (!link) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الربط، فربما فُكّ. حدّث الصفحة.')
+    if (!link) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الملف المربوط، فربما أُلغي ربطه. حدّث الصفحة.')
     const channel = await c.env.DB.prepare(`SELECT channel_id, resource_id FROM station_channels WHERE link_id = ?1`).bind(id).first<{ channel_id: string; resource_id: string }>()
     const at = new Date(deps().now()).toISOString()
     await c.env.DB.batch([
@@ -485,7 +485,7 @@ export function stationRoutes(depsIn?: StationDeps): Hono<AppEnv> {
   routes.post('/links/:id/sync', async (c) => {
     if (!isAdmin(c)) return fail(c, 403, 'admin_only', ADMIN_ONLY)
     const link = await c.env.DB.prepare(`SELECT id FROM station_links WHERE id = ?1 AND unlinked_at IS NULL`).bind(c.req.param('id')).first()
-    if (!link) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الربط، فربما فُكّ. حدّث الصفحة.')
+    if (!link) return fail(c, 404, 'link_not_found', 'لم يُعثر على هذا الملف المربوط، فربما أُلغي ربطه. حدّث الصفحة.')
     await requestRun(c.env, c.req.param('id'), 'manual')
     return c.json({ ok: true }, 202)
   })
@@ -523,7 +523,7 @@ export function stationRoutes(depsIn?: StationDeps): Hono<AppEnv> {
       return sub
     })
     if (!created) {
-      return fail(c, 409, 'todo_not_in_basecamp', 'مهمتها الرئيسية لم تعد في Basecamp، فلا يمكن إعادتها تحتها. استرجع المهمة الرئيسية من سلة Basecamp أولاً، ثم أعد المحاولة.')
+      return fail(c, 409, 'todo_not_in_basecamp', 'مهمتها الرئيسية لم تعد في Basecamp، فلا يمكن إعادتها تحتها. استعد المهمة الرئيسية من سلة Basecamp أولاً، ثم أعد المحاولة.')
     }
     const at = new Date(deps().now()).toISOString()
     await c.env.DB.batch([

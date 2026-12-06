@@ -85,7 +85,7 @@ describe('naf-auth wiring (real middleware)', () => {
 
   it('denies a signed-in-looking request for an inactive member through the injected guard', async () => {
     // The injected guard mirrors naf-auth: an inactive member is refused.
-    const inactive = await seedMember('editor', { active: false })
+    const inactive = await seedMember('viewer', { active: false })
     const res = await call(testApp(), 'GET', '/api/me', { user: inactive })
     expect(res.status).toBe(403)
     expect(isArabic((await json(res)).message)).toBe(true)

@@ -34,7 +34,7 @@ async function readNdjson(bucket: R2Bucket, keys: string[]): Promise<Array<Recor
 
 describe('runBackup', () => {
   it('exports every D1 table and copies each live workbook’s latest snapshot, then a manifest', async () => {
-    const owner = await seedMember('editor')
+    const owner = await seedMember('viewer')
     const id = await createWorkbook(app, owner, 'ملف النسخ الاحتياطي')
     const result = await runBackup(env as Env)
     expect(result.status).toBe('succeeded')
@@ -69,7 +69,7 @@ describe('runBackup', () => {
   })
 
   it('pages large tables', async () => {
-    const owner = await seedMember('editor')
+    const owner = await seedMember('viewer')
     const statements = Array.from({ length: 1205 }, (_, i) =>
       env.DB.prepare(`INSERT INTO audit_log (at, actor_id, action, entity_type, entity_id) VALUES (?1, ?2, 'test.page', 'test', ?3)`).bind(new Date().toISOString(), owner.id, `e-${i}`),
     )
@@ -103,10 +103,10 @@ describe('runBackup', () => {
 describe('GET /api/admin/backups', () => {
   it('shows the latest runs to admins only, with an Arabic message on a run that did not succeed', async () => {
     const admin = await seedMember('admin')
-    const editor = await seedMember('editor')
+    const viewer = await seedMember('viewer')
     const { BACKUPS: _none, ...rest } = env as Env
     await runBackup(rest as Env)
-    expect((await call(app, 'GET', '/api/admin/backups', { user: editor })).status).toBe(403)
+    expect((await call(app, 'GET', '/api/admin/backups', { user: viewer })).status).toBe(403)
     const body = await json<BackupRunsResponse>(await call(app, 'GET', '/api/admin/backups', { user: admin }))
     expect(body.configured).toBe(true)
     const skipped = body.runs.find((r) => r.status === 'skipped')

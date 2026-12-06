@@ -16,7 +16,8 @@ describe('parseRoute', () => {
   it('maps settings, admin screens and naf-auth refusals', () => {
     expect(parseRoute('/settings')).toEqual({ name: 'settings' })
     expect(parseRoute('/admin/members/')).toEqual({ name: 'members' })
-    expect(parseRoute('/admin/appearance')).toEqual({ name: 'appearance' })
+    // «المظهر» moved to the reader's account in naf-id (naf-ui 2.0): its old address is gone.
+    expect(parseRoute('/admin/appearance')).toEqual({ name: 'notFound' })
     expect(parseRoute('/denied', '?r=inactive')).toEqual({ name: 'denied', reason: 'inactive' })
   })
 
@@ -37,7 +38,6 @@ describe('pathFor', () => {
       { name: 'stationNames', focusName: 'مسند المحمدي', suggest: 7 },
       { name: 'settings' },
       { name: 'members' },
-      { name: 'appearance' },
       { name: 'denied', reason: 'inactive' },
     ]
     for (const route of routes) {

@@ -7,6 +7,7 @@
 // window go out together. Nothing is emailed when a problem is resolved.
 
 import type { IsoDateTime } from '@naf-sheets/shared'
+import { COUNT_FORMS, formatCount, formatNumber, isolate } from './registry/naf-format'
 
 export type StationAlert =
   /** A name in «المسميات» has no Basecamp person. `suggestion`: the person the title had before. */
@@ -113,7 +114,7 @@ function itemOf(alert: StationAlert, origin: string): Item {
       const item: Item = {
         title: `اسم غير مربوط: «${alert.name}»`,
         detail: `ظهر أمام المسمى «${alert.role}» في تبويب «${alert.tab}» من «${alert.linkTitle}»، ولا يقابله شخص في Basecamp. توقفت مزامنة ${rowsText(alert.rows)} حتى يُربط${rowList(alert.rowNumbers)}.`,
-        action: { label: 'اربط الاسم', url: names },
+        action: { label: 'ربط الاسم', url: names },
       }
       if (alert.suggestion) {
         const s = alert.suggestion
@@ -126,31 +127,31 @@ function itemOf(alert: StationAlert, origin: string): Item {
       return {
         title: `«${alert.personName}» ليس عضواً في المشروع`,
         detail: `مسند إليه ${rowsText(alert.rows)} في «${alert.linkTitle}»، وليس عضواً في مشروع «${alert.projectName}» في Basecamp. أضفه إلى المشروع لتُستأنف مزامنتها.`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'rows_held':
       return {
         title: `توقفت مزامنة ${rowsText(alert.rows)} في تبويب «${alert.tab}»`,
         detail: `في «${alert.linkTitle}»: ${alert.reason}${rowList(alert.rowNumbers)}`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'roles_conflict':
       return {
         title: `المسمى «${alert.role}» مكتوب بأكثر من اسم`,
         detail: `في تبويب «${alert.tab}» من «${alert.linkTitle}»: ${alert.names.map((n) => `«${n}»`).join(' و')}. يُعمل بالأول حتى يُحذف المكرر أو يوحَّد الاسم.`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'tab_stopped':
       return {
         title: `توقفت مزامنة تبويب «${alert.tab}»`,
         detail: `في «${alert.linkTitle}»: ${alert.reason}`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'link_stopped':
       return {
         title: `توقفت مزامنة «${alert.linkTitle}» كلها`,
         detail: alert.reason,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
   }
 }
@@ -158,32 +159,54 @@ function itemOf(alert: StationAlert, origin: string): Item {
 /** « (الصفوف 4، 9، 12)» — at most ten, then «…». */
 export function rowList(rows: readonly number[] | undefined): string {
   if (!rows || rows.length === 0) return ''
-  const shown = rows.slice(0, 10).join('، ')
+  const shown = rows.slice(0, 10).map(formatNumber).join('، ')
   return ` (${rows.length === 1 ? 'الصف' : 'الصفوف'} ${shown}${rows.length > 10 ? '، …' : ''})`
 }
 
+/** «‹صفوف›»: formatCount(n, COUNT_FORMS.row) from naf-format (naf-terms.md «أوراق العمل»). */
 function rowsText(n: number): string {
-  if (n === 1) return 'صف واحد'
-  if (n === 2) return 'صفين'
-  if (n >= 3 && n <= 10) return `${n} صفوف`
-  return `${n} صفاً`
+  return formatCount(n, COUNT_FORMS.row)
 }
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/**
+ * The email's literal values (naf-ui CLAUDE.md §1, «Email templates»): mail
+ * clients read no CSS custom property and, in older desktop clients, no
+ * logical direction property. So the values below mirror the LIGHT values of
+ * the semantic tokens in naf-theme.css (naf-ui v2.41.0, .naf-version), and the
+ * RTL side is written directly: `margin-left` is the inline end, `text-align:
+ * right` the start. They change when the tokens do. Nothing else in the
+ * repository may copy them.
+ */
+const EMAIL = {
+  /** --background */ background: '#e4e6e9',
+  /** --card */ card: '#fdfdfe',
+  /** --foreground */ foreground: '#1b1e24',
+  /** --muted-foreground */ mutedForeground: '#5f636a',
+  /** --border */ border: '#d2d4d7',
+  /** --primary */ primary: '#222f3f',
+  /** --primary-foreground */ primaryForeground: '#ffffff',
+  /** --radius-control */ radiusControl: '10px',
+  /** --radius-card */ radiusCard: '20px',
+  /** The one literal family allowed in an email. */
+  font: "'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif",
+} as const
+
 export function composeAlertEmail(alerts: readonly StationAlert[], options: ComposeOptions): AlertEmail {
   const items = alerts.map((a) => itemOf(a, options.origin))
   const subject =
-    items.length === 1 ? `NAF Sheets — ${items[0]!.title}` : `NAF Sheets — ${items.length} مشكلات أوقفت المزامنة`
+    items.length === 1 ? `${APP_NAME}: ${items[0]!.title}` : // The verb cannot agree with every count («مشكلتان أوقفتا»), so the count stands alone (CLAUDE.md §8).
+        `${APP_NAME}: مشكلات أوقفت المزامنة: ${isolate(formatNumber(items.length))}`
   const button = (b: { label: string; url: string }, primary: boolean): string =>
-    `<a href="${escapeHtml(b.url)}" style="display:inline-block;padding:8px 16px;margin-inline-end:8px;border-radius:6px;text-decoration:none;${
-      primary ? 'background:#1f2937;color:#ffffff;' : 'background:#ffffff;color:#1f2937;border:1px solid #1f2937;'
+    `<a href="${escapeHtml(b.url)}" style="display:inline-block;padding:8px 16px;margin-left:8px;border-radius:${EMAIL.radiusControl};text-decoration:none;${
+      primary ? `background:${EMAIL.primary};color:${EMAIL.primaryForeground};` : `background:${EMAIL.card};color:${EMAIL.foreground};border:1px solid ${EMAIL.border};`
     }">${escapeHtml(b.label)}</a>`
   const blocks = items
     .map(
-      (i) => `<div style="padding:16px 0;border-bottom:1px solid #e5e7eb;">
-<h2 style="font-size:16px;margin:0 0 8px;">${escapeHtml(i.title)}</h2>
+      (i) => `<div style="padding:16px 0;border-bottom:1px solid ${EMAIL.border};">
+<h2 style="font-size:16px;font-weight:600;margin:0 0 8px;color:${EMAIL.foreground};">${escapeHtml(i.title)}</h2>
 <p style="margin:0 0 12px;line-height:1.7;">${escapeHtml(i.detail)}</p>
 ${i.extra ? button(i.extra, true) + button(i.action, false) : button(i.action, true)}
 </div>`,
@@ -191,11 +214,11 @@ ${i.extra ? button(i.extra, true) + button(i.action, false) : button(i.action, t
     .join('\n')
   const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"></head>
-<body style="margin:0;padding:24px;background:#f9fafb;color:#1f2937;font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;">
-<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px;">
+<body style="margin:0;padding:24px;background:${EMAIL.background};color:${EMAIL.foreground};font-family:${EMAIL.font};direction:rtl;text-align:right;">
+<div style="max-width:560px;margin:0 auto;background:${EMAIL.card};border-radius:${EMAIL.radiusCard};padding:24px;">
 <p style="margin:0 0 8px;line-height:1.7;">توقفت مزامنة بعض المهام بين Google Sheets وBasecamp. بقية المهام تعمل كالمعتاد.</p>
 ${blocks}
-<p style="margin:16px 0 0;font-size:12px;color:#6b7280;">لن يتكرر هذا التنبيه حتى تُحل المشكلة.</p>
+<p style="margin:16px 0 0;font-size:12px;color:${EMAIL.mutedForeground};">لن يتكرر هذا التنبيه حتى تُحل المشكلة.</p>
 </div></body></html>`
   const text = [
     'توقفت مزامنة بعض المهام بين Google Sheets وBasecamp. بقية المهام تعمل كالمعتاد.',
@@ -212,7 +235,10 @@ ${blocks}
   return { subject, html, text }
 }
 
-export const ALERT_SENDER = 'NAF Sheets <sheets@naflaw.sa>'
+/** naf-terms.md §١٢ «أسماء المنصات في التطبيق»: the sender's name and the start of every subject. */
+const APP_NAME = 'ناف — أوراق العمل'
+
+export const ALERT_SENDER = `${APP_NAME} <sheets@naflaw.sa>`
 
 /**
  * The Resend API call (POST /emails). `idempotencyKey` (e.g. the batch's keys

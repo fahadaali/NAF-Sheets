@@ -5,7 +5,7 @@ const app = testApp()
 
 describe('GET /api/me', () => {
   it('returns the signed-in user with the platform role from members', async () => {
-    for (const role of ['admin', 'editor', 'viewer'] as const) {
+    for (const role of ['admin', 'viewer'] as const) {
       const member = await seedMember(role)
       const res = await call(app, 'GET', '/api/me', { user: member })
       expect(res.status).toBe(200)

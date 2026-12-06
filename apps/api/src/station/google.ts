@@ -50,11 +50,11 @@ export function googleErrorMessage(code: GoogleErrorCode, serviceAccountEmail?: 
   const who = serviceAccountEmail ? `«${serviceAccountEmail}»` : 'حساب المزامنة'
   switch (code) {
     case 'key_missing':
-      return 'مفتاح حساب خدمة Google غير مضاف. أضفه في Cloudflare باسم GOOGLE_SERVICE_ACCOUNT_KEY.'
+      return 'المفتاح غير مضاف. أضفه في إعدادات الخادم.'
     case 'key_invalid':
-      return 'مفتاح حساب خدمة Google غير صالح. أنشئ مفتاح JSON جديداً وضعه كاملاً في GOOGLE_SERVICE_ACCOUNT_KEY.'
+      return 'مفتاح حساب خدمة Google غير صالح. أنشئ مفتاح JSON جديداً وأضفه كاملاً في إعدادات الخادم.'
     case 'token_refused':
-      return 'رفضت Google مفتاح حساب الخدمة (قد يكون حُذف أو عُطّل). أنشئ مفتاحاً جديداً وضعه في Cloudflare.'
+      return 'رفضت Google مفتاح حساب الخدمة (قد يكون حُذف أو عُطّل). أنشئ مفتاحاً جديداً وأضفه في إعدادات الخادم.'
     case 'file_not_accessible':
       return `لا يمكن فتح الملف: غير مشارَك مع ${who} أو حُذف. شاركه معه بصلاحية Editor.`
     case 'rate_limited':

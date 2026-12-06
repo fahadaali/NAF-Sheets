@@ -1,0 +1,10 @@
+/* The NAF theme from the registry (fahadaali/naf-ui, pinned in .naf-version).
+   Imported as is: its values are never copied or changed here. */
+
+@import "../naf-theme.css";
+@import "../registry/naf/font/naf-font.css";
+@import "../registry/naf/currency/naf-currency.css";
+@import "../registry/naf/ui/naf-app-shell.css";
+@import "../registry/naf/ui/naf-platform-switch.css";
+
+@source "../";

@@ -1,44 +1,55 @@
-// Admin: platform members «أعضاء المنصة» (spec §3, §12.1 item 8).
+// «المستخدمون والصلاحيات» (spec §3, §12.1 item 8; naf-terms.md §١٠ «أعضاء المنصة»).
 // GET /api/admin/members, PUT /api/admin/members/:userId.
 //
-// naf-auth creates every member as «مشاهد» at their first sign-in; an admin
-// changes the role and the active state here. The API refuses an admin's
-// change to themselves and any change that would leave no active admin; the
-// screen explains both next to the controls it disables.
+// naf-auth creates every member as «مستخدم (اطّلاع)» at their first sign-in; an
+// admin changes the role and grants or revokes access here. The API refuses an
+// admin's change to themselves and any change that would leave no active
+// admin; the screen explains both next to the controls it disables.
 
 import { useEffect, useState } from 'react'
-import { Ban, CircleCheck, LoaderCircle, RefreshCw, Save, Users } from 'lucide-react'
+import { CircleCheck, CircleSlash, RefreshCw, RotateCcw, UserX, Users } from 'lucide-react'
 import type { CurrentUser, PlatformMember, PlatformRole, UpdatePlatformMemberResponse } from '@naf-sheets/shared'
-import { AdminPage } from '../components/AdminPage'
-import { Notice } from '../components/Notice'
+import { formatDateTime } from '@/registry/naf/lib/format'
+import { Badge } from '@/registry/naf/ui/badge'
+import { Button } from '@/registry/naf/ui/button'
+import { confirmDialog } from '@/registry/naf/ui/dialogs'
+import { FieldMessage } from '@/registry/naf/ui/field'
+import { PageHeader } from '@/registry/naf/ui/page-header'
+import { Select } from '@/registry/naf/ui/select'
+import { Spinner } from '@/registry/naf/ui/spinner'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/registry/naf/ui/table'
+import { EmptyState } from '../components/EmptyState'
+import { Layout, useNotify } from '../components/Layout'
+import { Failed, Loading, Note, Section, Status } from '../components/ui'
 import { api, errorMessage, isAbortError } from '../lib/api'
-import { formatDateTime } from '../lib/format'
 import { lastSeenDay, memberLock } from '../lib/members'
 import { t } from '../strings'
-import '../styles/members.css'
 
 type Load = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; members: PlatformMember[] }
-/** The last change, announced above the table. */
-type Outcome = { member: string; text: string; report: UpdatePlatformMemberResponse['nafIdReport'] }
+type Change = 'role' | 'revoke' | 'grant'
+/** A change that reached the platform but not the hub: kept on screen (naf-terms.md «رسائل الصلاحية»). */
+type Report = { change: Change; report: UpdatePlatformMemberResponse['nafIdReport'] }
 
-const ROLES: PlatformRole[] = ['admin', 'editor', 'viewer']
+const ROLES: PlatformRole[] = ['admin', 'viewer']
 
 export function MembersScreen({ user, userSettled }: { user: CurrentUser | null; userSettled: boolean }) {
   return (
-    <AdminPage user={user} userSettled={userSettled} title={t.members.title} screen="members">
-      <Members selfId={user?.id ?? ''} />
-    </AdminPage>
+    <Layout section="members" screen="members">
+      <PageHeader title={t.members.title} description={t.members.description} />
+      {!userSettled ? <Loading text={t.adminOnly.loading} /> : user?.role === 'admin' ? <Members selfId={user.id} /> : <Note tone="warning" testId="admin-only">{t.adminOnly.title}</Note>}
+    </Layout>
   )
 }
 
 function displayName(m: PlatformMember): string {
-  return m.name || m.email || t.members.unnamed
+  return m.name || t.members.unnamed
 }
 
 function Members({ selfId }: { selfId: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [report, setReport] = useState<Report | null>(null)
+  const notify = useNotify()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -52,105 +63,62 @@ function Members({ selfId }: { selfId: string }) {
     return () => controller.abort()
   }, [attempt])
 
-  if (load.kind === 'loading') {
-    return (
-      <div className="panel panel--plain" role="status">
-        <LoaderCircle className="panel__icon spin" aria-hidden="true" />
-        <p>{t.members.loading}</p>
-      </div>
-    )
-  }
-  if (load.kind === 'error') {
-    return (
-      <Notice
-        tone="danger"
-        testId="members-error"
-        actions={
-          <button type="button" className="button button--small" onClick={() => setAttempt((n) => n + 1)}>
-            {t.common.retry}
-          </button>
-        }
-      >
-        <p>{load.message}</p>
-      </Notice>
-    )
-  }
+  if (load.kind === 'loading') return <Loading text={t.members.loading} />
+  if (load.kind === 'error') return <Failed message={load.message} retry={() => setAttempt((n) => n + 1)} />
 
   // What the API stored replaces the row: the list is read again after each change.
-  const onChanged = (res: UpdatePlatformMemberResponse, text: string) => {
+  const onChanged = (res: UpdatePlatformMemberResponse, change: Change, text: string) => {
     setLoad((prev) => (prev.kind === 'ready' ? { kind: 'ready', members: prev.members.map((m) => (m.userId === res.member.userId ? res.member : m)) } : prev))
-    setOutcome({ member: displayName(res.member), text, report: res.nafIdReport })
+    notify(text, 'success')
+    setReport(res.nafIdReport === 'failed' || res.nafIdReport === 'skipped' ? { change, report: res.nafIdReport } : null)
     setAttempt((n) => n + 1)
   }
 
   return (
-    <div className="stack">
-      <div className="section-head">
-        <p className="lead">{t.members.intro}</p>
-        <button type="button" className="button button--small" onClick={() => setAttempt((n) => n + 1)} data-testid="members-refresh">
-          <RefreshCw className="icon" aria-hidden="true" />
+    <Section
+      title={t.members.listTitle}
+      description={t.members.intro}
+      actions={
+        <Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)} data-testid="members-refresh">
+          <RefreshCw aria-hidden="true" />
           {t.members.refresh}
-        </button>
-      </div>
-      <p className="muted small" data-testid="members-first-sign-in">
+        </Button>
+      }
+    >
+      <p className="text-sm text-muted-foreground" data-testid="members-first-sign-in">
         {t.members.firstSignIn}
       </p>
-
       <div aria-live="polite" data-testid="members-outcome">
-        {outcome ? (
-          <Notice tone={outcome.report === 'failed' ? 'warning' : 'info'}>
-            <p>
-              {outcome.text}: <bdi>{outcome.member}</bdi>
-            </p>
-            {outcome.report === 'failed' ? <p>{t.members.reportFailed}</p> : null}
-            {outcome.report === 'skipped' ? <p>{t.members.reportSkipped}</p> : null}
-          </Notice>
-        ) : null}
+        {report ? <Note tone="warning">{report.report === 'failed' ? t.members.reportFailed[report.change] : t.members.reportSkipped}</Note> : null}
       </div>
-
       {load.members.length === 0 ? (
-        <section className="panel" data-testid="members-empty">
-          <Users className="panel__icon" aria-hidden="true" />
-          <h2>{t.members.emptyTitle}</h2>
-          <p>{t.members.emptyBody}</p>
-        </section>
+        <EmptyState icon={Users} body={t.members.empty} testId="members-empty" />
       ) : (
-        <div className="table-wrap">
-          <table className="data-table members-table" data-testid="members-table">
-            <caption className="sr-only">{t.members.title}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t.members.columns.member}</th>
-                <th scope="col">{t.members.columns.email}</th>
-                <th scope="col">{t.members.columns.role}</th>
-                <th scope="col">{t.members.columns.status}</th>
-                <th scope="col">{t.members.columns.lastSeen}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {load.members.map((m) => (
-                <MemberRow key={m.userId} member={m} lock={memberLock(m, selfId, load.members)} onChanged={onChanged} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table data-testid="members-table">
+          <caption className="sr-only">{t.members.listTitle}</caption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">{t.members.columns.member}</TableHead>
+              <TableHead scope="col">{t.members.columns.email}</TableHead>
+              <TableHead scope="col">{t.members.columns.role}</TableHead>
+              <TableHead scope="col">{t.members.columns.status}</TableHead>
+              <TableHead scope="col">{t.members.columns.lastSeen}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {load.members.map((m) => (
+              <MemberRow key={m.userId} member={m} lock={memberLock(m, selfId, load.members)} onChanged={onChanged} />
+            ))}
+          </TableBody>
+        </Table>
       )}
-    </div>
+    </Section>
   )
 }
 
-function MemberRow({
-  member,
-  lock,
-  onChanged,
-}: {
-  member: PlatformMember
-  lock: 'self' | 'last_admin' | null
-  onChanged: (res: UpdatePlatformMemberResponse, text: string) => void
-}) {
+function MemberRow({ member, lock, onChanged }: { member: PlatformMember; lock: 'self' | 'last_admin' | null; onChanged: (res: UpdatePlatformMemberResponse, change: Change, text: string) => void }) {
   const [role, setRole] = useState<PlatformRole>(member.role)
-  const [busy, setBusy] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState<Change | null>(null)
   const [error, setError] = useState<string | null>(null)
   const name = displayName(member)
   const self = lock === 'self'
@@ -161,46 +129,50 @@ function MemberRow({
   // A fresh list from the API replaces the row's value.
   useEffect(() => setRole(member.role), [member.role])
 
-  const save = async (body: { role?: PlatformRole; active?: boolean }, text: string) => {
-    setBusy(true)
+  const save = async (body: { role?: PlatformRole; active?: boolean }, change: Change, text: string) => {
+    setBusy(change)
     setError(null)
     try {
-      const res = await api.updateMember(member.userId, body)
-      setConfirming(false)
-      onChanged(res, text)
+      onChanged(await api.updateMember(member.userId, body), change, text)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
+  }
+
+  const revoke = async () => {
+    const ok = await confirmDialog({ title: t.members.revokeTitle, description: t.members.revokeBody(name), confirmLabel: t.members.revokeYes, destructive: true })
+    if (ok) await save({ active: false }, 'revoke', t.members.revoked)
   }
 
   const lastSeen = lastSeenDay(member.lastSeenAt)
 
   return (
-    <tr data-user-id={member.userId} data-role={member.role} data-active={member.active ? 'true' : 'false'}>
-      <th scope="row" data-label={t.members.columns.member}>
-        <div className="stack-tight">
-          <bdi>{name}</bdi>
-          {self ? <span className="badge badge--info">{t.members.you}</span> : null}
+    <TableRow data-user-id={member.userId} data-role={member.role} data-active={member.active ? 'true' : 'false'}>
+      <TableCell>
+        <div className="flex flex-wrap items-center gap-2">
+          <bdi className="font-semibold text-foreground">{name}</bdi>
+          {self ? <Badge variant="info">{t.members.you}</Badge> : null}
         </div>
-      </th>
-      <td data-label={t.members.columns.email}>{member.email ? <bdi dir="ltr" className="members-table__email">{member.email}</bdi> : <span className="muted">—</span>}</td>
-      <td data-label={t.members.columns.role}>
-        <div className="stack-tight">
-          <div className="row-actions">
+      </TableCell>
+      <TableCell>{member.email ? <bdi>{member.email}</bdi> : <span className="text-muted-foreground">—</span>}</TableCell>
+      <TableCell>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label htmlFor={selectId} className="sr-only">
               {t.members.roleLabel(name)}
             </label>
-            <select
+            <Select
               id={selectId}
-              className="select members-table__role"
+              size="sm"
+              wrapperClassName="w-auto"
               value={role}
               onChange={(e) => {
                 setRole(e.target.value as PlatformRole)
                 setError(null)
               }}
-              disabled={busy || locked}
+              disabled={busy !== null || locked}
               aria-describedby={locked ? hintId : undefined}
               data-testid="member-role"
             >
@@ -209,82 +181,59 @@ function MemberRow({
                   {t.members.roles[r]}
                 </option>
               ))}
-            </select>
+            </Select>
             {locked ? null : (
-              <button
-                type="button"
-                className="button button--small"
-                onClick={() => void save({ role }, t.members.savedRole(t.members.roles[role]))}
-                disabled={busy || role === member.role}
-                data-testid="member-save-role"
-              >
-                {busy && role !== member.role ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <Save className="icon" aria-hidden="true" />}
-                {busy && role !== member.role ? t.members.saving : t.members.saveRole}
-              </button>
+              <Button size="sm" variant="outline" onClick={() => void save({ role }, 'role', t.members.savedRole(t.members.roles[role] ?? role))} disabled={busy !== null || role === member.role} data-testid="member-save-role">
+                {busy === 'role' ? <Spinner /> : null}
+                {t.members.saveRole}
+              </Button>
             )}
           </div>
           {locked ? (
-            <p id={hintId} className="muted small" data-testid={self ? 'member-self-hint' : 'member-last-admin-hint'}>
+            <p id={hintId} className="text-sm text-muted-foreground" data-testid={self ? 'member-self-hint' : 'member-last-admin-hint'}>
               {self ? t.members.selfHint : t.members.lastAdminHint}
             </p>
           ) : null}
         </div>
-      </td>
-      <td data-label={t.members.columns.status}>
-        <div className="stack-tight">
+      </TableCell>
+      <TableCell>
+        <div className="flex flex-col items-start gap-2">
           {member.active ? (
-            <span className="badge badge--success" data-testid="member-status">
-              <CircleCheck className="icon" aria-hidden="true" />
+            <Status icon={CircleCheck} variant="success" testId="member-status">
               {t.members.status.active}
-            </span>
+            </Status>
           ) : (
-            <span className="badge badge--neutral" data-testid="member-status">
-              <Ban className="icon" aria-hidden="true" />
+            <Status icon={CircleSlash} variant="default" testId="member-status">
               {t.members.status.suspended}
-            </span>
+            </Status>
           )}
           {locked ? null : member.active ? (
-            confirming ? (
-              <div className="stack-tight" role="group" aria-label={t.members.suspend} data-testid="member-suspend-confirm">
-                <p className="small">{t.members.suspendConfirm}</p>
-                <div className="row-actions">
-                  <button type="button" className="button button--small button--danger" onClick={() => void save({ active: false }, t.members.suspended)} disabled={busy} data-testid="member-suspend-yes">
-                    {busy ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <Ban className="icon" aria-hidden="true" />}
-                    {busy ? t.members.saving : t.members.suspendYes}
-                  </button>
-                  <button type="button" className="button button--small" onClick={() => setConfirming(false)} disabled={busy}>
-                    {t.members.keepActive}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button type="button" className="button button--small" onClick={() => setConfirming(true)} disabled={busy} data-testid="member-suspend">
-                <Ban className="icon" aria-hidden="true" />
-                {t.members.suspend}
-              </button>
-            )
+            <Button size="sm" variant="ghost" onClick={() => void revoke()} disabled={busy !== null} data-testid="member-suspend">
+              {busy === 'revoke' ? <Spinner /> : <UserX aria-hidden="true" />}
+              {t.members.revoke}
+            </Button>
           ) : (
-            <button type="button" className="button button--small" onClick={() => void save({ active: true }, t.members.reactivated)} disabled={busy} data-testid="member-reactivate">
-              {busy ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <CircleCheck className="icon" aria-hidden="true" />}
-              {busy ? t.members.saving : t.members.reactivate}
-            </button>
+            <Button size="sm" variant="outline" onClick={() => void save({ active: true }, 'grant', t.members.granted)} disabled={busy !== null} data-testid="member-reactivate">
+              {busy === 'grant' ? <Spinner /> : <RotateCcw aria-hidden="true" />}
+              {t.members.grant}
+            </Button>
           )}
           {error ? (
-            <span className="field-error" role="alert" data-testid="member-error">
+            <FieldMessage tone="error" data-testid="member-error">
               {error}
-            </span>
+            </FieldMessage>
           ) : null}
         </div>
-      </td>
-      <td data-label={t.members.columns.lastSeen}>
-        {lastSeen ? (
-          <bdi dir="ltr" className="num" title={formatDateTime(member.lastSeenAt ?? '') ?? undefined}>
+      </TableCell>
+      <TableCell className="whitespace-nowrap">
+        {lastSeen && member.lastSeenAt ? (
+          <bdi className="tabular-nums" title={formatDateTime(member.lastSeenAt)}>
             {lastSeen}
           </bdi>
         ) : (
-          <span className="muted">{t.members.never}</span>
+          <span className="text-muted-foreground">{t.members.never}</span>
         )}
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
