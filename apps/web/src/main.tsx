@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
-// Thmanyah Sans, served from this Worker (public/fonts): no request leaves the platform.
-import './styles/fonts.css'
+// NAF's one family, IBM Plex Sans Arabic, self-hosted from the registry (naf-font): no request leaves the platform.
+import './registry/naf/font/naf-font.css'
 import './styles/theme.css'
 import './styles/app.css'
 import { App } from './App'

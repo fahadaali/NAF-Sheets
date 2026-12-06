@@ -23,7 +23,7 @@
   color-scheme: light;
 
   /* Typography — Thmanyah (spec §4.1), loaded by src/main.tsx. */
-  --font-sans: "Thmanyah Sans", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, sans-serif, system-ui;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
