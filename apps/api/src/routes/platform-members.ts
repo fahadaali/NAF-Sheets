@@ -40,7 +40,7 @@ export interface PlatformMemberRouteOptions {
 }
 
 /** Shown in naf-id next to a suspension (naf-auth README «التبليغ العكسي»). */
-export const REVOKE_REASON = 'أُوقف من إعدادات المنصة'
+export const REVOKE_REASON = 'سُحب الوصول من إعدادات المنصة'
 
 interface MemberRow {
   user_id: string

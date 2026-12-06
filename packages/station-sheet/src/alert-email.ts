@@ -114,7 +114,7 @@ function itemOf(alert: StationAlert, origin: string): Item {
       const item: Item = {
         title: `اسم غير مربوط: «${alert.name}»`,
         detail: `ظهر أمام المسمى «${alert.role}» في تبويب «${alert.tab}» من «${alert.linkTitle}»، ولا يقابله شخص في Basecamp. توقفت مزامنة ${rowsText(alert.rows)} حتى يُربط${rowList(alert.rowNumbers)}.`,
-        action: { label: 'اربط الاسم', url: names },
+        action: { label: 'ربط الاسم', url: names },
       }
       if (alert.suggestion) {
         const s = alert.suggestion
@@ -127,31 +127,31 @@ function itemOf(alert: StationAlert, origin: string): Item {
       return {
         title: `«${alert.personName}» ليس عضواً في المشروع`,
         detail: `مسند إليه ${rowsText(alert.rows)} في «${alert.linkTitle}»، وليس عضواً في مشروع «${alert.projectName}» في Basecamp. أضفه إلى المشروع لتُستأنف مزامنتها.`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'rows_held':
       return {
         title: `توقفت مزامنة ${rowsText(alert.rows)} في تبويب «${alert.tab}»`,
         detail: `في «${alert.linkTitle}»: ${alert.reason}${rowList(alert.rowNumbers)}`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'roles_conflict':
       return {
         title: `المسمى «${alert.role}» مكتوب بأكثر من اسم`,
         detail: `في تبويب «${alert.tab}» من «${alert.linkTitle}»: ${alert.names.map((n) => `«${n}»`).join(' و')}. يُعمل بالأول حتى يُحذف المكرر أو يوحَّد الاسم.`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'tab_stopped':
       return {
         title: `توقفت مزامنة تبويب «${alert.tab}»`,
         detail: `في «${alert.linkTitle}»: ${alert.reason}`,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
     case 'link_stopped':
       return {
         title: `توقفت مزامنة «${alert.linkTitle}» كلها`,
         detail: alert.reason,
-        action: { label: 'افتح الربط', url: link },
+        action: { label: 'فتح الملف المربوط', url: link },
       }
   }
 }

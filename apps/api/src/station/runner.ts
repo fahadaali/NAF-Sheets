@@ -77,7 +77,9 @@ async function runOnce(env: Env, linkId: string, deps: StationDeps): Promise<Run
     // and no word: say so on the link (the queue retries the run).
     const link = await env.DB.prepare(`SELECT title FROM station_links WHERE id = ?1`).bind(linkId).first<{ title: string }>()
     const name = error instanceof Error ? error.name : 'Error'
-    const reason = basecampReason(error) ?? `توقفت المزامنة قبل أن تكتمل (${name}). ستُعاد المحاولة تلقائياً؛ وإن تكرر ذلك فأبلغ مسؤول المنصة.`
+    // The error's name goes to the server's log, never into the reader's sentence (naf-terms.md «نصوص الخادم»).
+    console.warn(`station run stopped: ${name}`)
+    const reason = basecampReason(error) ?? 'توقفت المزامنة قبل أن تكتمل. ستُعاد المحاولة تلقائياً؛ وإن تكرر ذلك فأبلغ مسؤول المنصة.'
     const at = new Date(deps.now()).toISOString()
     // Like any problem: a crash that comes back after a good run is emailed again.
     await recordAlerts(env.DB, linkId, [{ kind: 'link_stopped', linkId, linkTitle: link?.title ?? '', reason }], new Set(), at, { complete: false })
@@ -102,7 +104,7 @@ function leaseKeeper(db: D1Database, linkId: string, now: () => number): () => P
 
 /** Arabic reason for the Basecamp failures an admin can act on. */
 function basecampReason(error: unknown): string | null {
-  if (error instanceof LinkFailure && error.key === 'service_not_linked') return 'حساب المزامنة في Basecamp غير مربوط. اضغط «اربط حساب المزامنة» في صفحة الإعدادات.'
+  if (error instanceof LinkFailure && error.key === 'service_not_linked') return 'حساب المزامنة في Basecamp غير مربوط. اربطه من «ربط حساب المزامنة» في «الإعدادات».'
   if (error instanceof LinkFailure) return 'تعذّر استخدام حساب المزامنة في Basecamp. أعد ربطه من صفحة الإعدادات.'
   return null
 }
