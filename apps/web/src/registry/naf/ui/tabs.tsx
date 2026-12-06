@@ -107,9 +107,11 @@ export const TabsList = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HT
         else if (e.key === "Home") next = 0
         else if (e.key === "End") next = tabs.length - 1
         if (next === -1) return
+        const tab = tabs[next]
+        if (!tab) return
         e.preventDefault()
-        tabs[next].focus()
-        tabs[next].click()
+        tab.focus()
+        tab.click()
       }}
       {...props}
     />

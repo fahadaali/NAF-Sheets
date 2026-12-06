@@ -68,8 +68,9 @@ export function parseTime24(input: string): string | null {
     h = Number(match[1])
     m = Number(match[2])
   } else if ((match = /^(\d{3,4})$/.exec(s))) {
-    h = Number(match[1].slice(0, -2))
-    m = Number(match[1].slice(-2))
+    const digits = match[1] ?? ""
+    h = Number(digits.slice(0, -2))
+    m = Number(digits.slice(-2))
   } else if ((match = /^(\d{1,2})$/.exec(s))) {
     h = Number(match[1])
     m = 0

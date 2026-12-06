@@ -63,20 +63,22 @@ function SegmentedControlInner<T extends string>(
   const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0)
   const checkedIndex = options.findIndex((o) => o.value === value)
   // المحطّة الواحدة في التاب: المختار، وإن لم يكن فأوّل خيارٍ متاح.
-  const tabStop = checkedIndex >= 0 && !options[checkedIndex].disabled ? checkedIndex : enabled[0]
+  const tabStop = checkedIndex >= 0 && !options[checkedIndex]?.disabled ? checkedIndex : enabled[0]
   const icon = iconSize ?? (size === "sm" ? 16 : 20)
 
   const move = (from: number, step: 1 | -1 | "first" | "last") => {
     if (enabled.length === 0) return
-    let next: number
+    let next: number | undefined
     if (step === "first") next = enabled[0]
     else if (step === "last") next = enabled[enabled.length - 1]
     else {
       const pos = enabled.indexOf(from)
       next = enabled[(pos + step + enabled.length) % enabled.length]
     }
+    const option = next === undefined ? undefined : options[next]
+    if (next === undefined || !option) return
     itemRefs.current[next]?.focus()
-    onValueChange(options[next].value)
+    onValueChange(option.value)
   }
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {

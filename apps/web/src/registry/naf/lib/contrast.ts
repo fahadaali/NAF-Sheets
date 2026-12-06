@@ -13,9 +13,9 @@ const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i
 
 /** "#1c59f5" أو "1c59f5" أو "#fff" -> [r, g, b] من 0 إلى 255، أو null إن لم يكن hex. */
 export function parseHex(value: string): [number, number, number] | null {
-  const match = HEX.exec(value.trim())
-  if (!match) return null
-  const digits = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1]
+  const hex = HEX.exec(value.trim())?.[1]
+  if (!hex) return null
+  const digits = hex.length === 3 ? hex.replace(/./g, "$&$&") : hex
   return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16)) as [number, number, number]
 }
 
@@ -32,7 +32,8 @@ export function contrastRatio(a: string, b: string): number {
   const x = parseHex(a)
   const y = parseHex(b)
   if (!x || !y) return Number.NaN
-  const [hi, lo] = [luminance(x), luminance(y)].sort((m, n) => n - m)
+  const hi = Math.max(luminance(x), luminance(y))
+  const lo = Math.min(luminance(x), luminance(y))
   return (hi + 0.05) / (lo + 0.05)
 }
 
