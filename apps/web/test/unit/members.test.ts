@@ -78,18 +78,19 @@ describe('memberLock', () => {
 })
 
 describe('lastSeenDay', () => {
-  it('is YYYY-MM-DD with Latin digits, or null', () => {
-    expect(lastSeenDay('2026-11-10T22:30:00Z', 'Asia/Riyadh')).toBe('2026-11-11')
-    expect(lastSeenDay('2026-11-10T22:30:00Z', 'UTC')).toBe('2026-11-10')
+  it('is the day in Asia/Riyadh from naf-format, Latin digits, or null', () => {
+    expect(lastSeenDay('2026-11-10T22:30:00Z')).toBe('2026/11/11')
+    expect(lastSeenDay('2026-11-10T20:30:00Z')).toBe('2026/11/10')
     expect(lastSeenDay(null)).toBeNull()
     expect(lastSeenDay('not a date')).toBeNull()
   })
 })
 
 describe('strings', () => {
-  it('names the three platform roles and both states', () => {
-    expect(t.members.roles).toEqual({ admin: 'مسؤول', editor: 'محرّر', viewer: 'مشاهد' })
-    expect(t.members.status).toEqual({ active: 'نشط', suspended: 'موقوف' })
-    expect(t.members.savedRole(t.members.roles.editor)).toBe('تم تغيير الدور إلى «محرّر»')
+  it('names the roles and both states as naf-terms.md «أوراق العمل» registers them', () => {
+    expect(t.members.roles.admin).toBe('مسؤول')
+    expect(t.members.roles.viewer).toBe('مستخدم (اطّلاع)')
+    expect(t.members.status).toEqual({ active: 'نشط', suspended: 'معطّل' })
+    expect(t.members.savedRole(t.members.roles.viewer)).toBe('تم تغيير الصلاحية إلى «مستخدم (اطّلاع)»')
   })
 })

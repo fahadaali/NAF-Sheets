@@ -6,7 +6,6 @@
 //   /names?name=&suggest=      name matching (the alert emails link here, §6.2)
 //   /settings                  settings: admin entries
 //   /admin/members             platform members: role and active state, admins only (§3)
-//   /admin/appearance          the palette «المظهر», admins only
 //   /denied?r=<reason>         naf-auth's refusal page for document navigations
 
 export type Route =
@@ -16,7 +15,6 @@ export type Route =
   | { name: 'stationNames'; focusName?: string; suggest?: number }
   | { name: 'settings' }
   | { name: 'members' }
-  | { name: 'appearance' }
   | { name: 'denied'; reason: string }
   | { name: 'notFound' }
 
@@ -52,7 +50,6 @@ export function parseRoute(pathname: string, search = ''): Route {
   if (same(pathname, '/denied')) return { name: 'denied', reason: params.get('r') ?? '' }
   if (same(pathname, '/settings')) return { name: 'settings' }
   if (same(pathname, '/admin/members')) return { name: 'members' }
-  if (same(pathname, '/admin/appearance')) return { name: 'appearance' }
   return { name: 'notFound' }
 }
 
@@ -75,8 +72,6 @@ export function pathFor(route: Route): string {
       return '/settings'
     case 'members':
       return '/admin/members'
-    case 'appearance':
-      return '/admin/appearance'
     case 'denied':
       return route.reason ? `/denied?${new URLSearchParams({ r: route.reason }).toString()}` : '/denied'
     case 'notFound':

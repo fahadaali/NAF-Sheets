@@ -44,7 +44,7 @@ real Google and Basecamp — say which, never imply it.
 
 | Layer | Choice |
 |---|---|
-| Web | React + TypeScript + Vite (`apps/web`): the station screens (`src/station`), settings, members, appearance |
+| Web | React + TypeScript + Vite + Tailwind v4 (`apps/web`) on the naf-ui shell and components (`src/registry/naf`, pinned in `.naf-version`): the station screens (`src/station`), settings, members. The appearance comes from the reader's naf-id account (`GET /api/shell`) |
 | API | Cloudflare Workers + Hono (`apps/api`) |
 | Sheet ↔ task logic | `packages/station-sheet` (pure): fixed columns, rows → tasks, names, status, dates, Basecamp changes → cells, alert email |
 | Diff | `packages/sync-engine` (pure, field-level three-way diff), unchanged from the editor |

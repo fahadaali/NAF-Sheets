@@ -1,7 +1,7 @@
 // Pure helpers of «أعضاء المنصة» (src/screens/MembersScreen.tsx); unit-tested.
 
 import type { PlatformMember } from '@naf-sheets/shared'
-import { formatDateTime } from './format'
+import { formatDate } from '@/registry/naf/lib/format'
 
 /**
  * Why a member's role and state cannot be changed from this screen, or null.
@@ -14,9 +14,8 @@ export function memberLock(member: PlatformMember, selfId: string, members: read
   return null
 }
 
-/** `YYYY-MM-DD` with Latin digits (spec §12.2), in the browser's time zone; null when absent or invalid. */
-export function lastSeenDay(iso: string | null, timeZone?: string): string | null {
-  if (!iso) return null
-  return formatDateTime(iso, timeZone)?.slice(0, 10) ?? null
+/** The day of the last sign-in, from naf-format (Asia/Riyadh, Latin digits); null when absent or invalid. */
+export function lastSeenDay(iso: string | null): string | null {
+  if (!iso || Number.isNaN(Date.parse(iso))) return null
+  return formatDate(iso)
 }
-
