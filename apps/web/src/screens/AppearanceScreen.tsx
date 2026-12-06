@@ -9,7 +9,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { CircleCheck, LoaderCircle, Palette, RotateCcw, TriangleExclamationPoint } from 'lucide-react'
+import { CircleCheck, LoaderCircle, Palette, RotateCcw, TriangleAlert } from 'lucide-react'
 import type { AppearancePalette, AppearanceToken, CurrentUser } from '@naf-sheets/shared'
 import { APPEARANCE_TOKENS, APPEARANCE_TOKEN_NAMES, HEX_COLOUR, SERIES_TOKENS, contrastWarnings } from '@naf-sheets/shared'
 import { AdminPage } from '../components/AdminPage'
@@ -318,7 +318,7 @@ function Contrast({ warnings }: { warnings: ReturnType<typeof contrastWarnings> 
   const name = (n: AppearanceToken) => ta.tokens[n] ?? n
   return (
     <div className="notice notice--warning" role="status" data-testid="contrast-warnings">
-      <TriangleExclamationPoint className="icon" aria-hidden="true" />
+      <TriangleAlert className="icon" aria-hidden="true" />
       <div className="notice__body">
         <p className="notice__title">{ta.contrastTitle}</p>
         <p>{ta.contrastBody}</p>

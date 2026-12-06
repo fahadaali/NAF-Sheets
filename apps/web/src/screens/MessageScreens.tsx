@@ -1,4 +1,4 @@
-import { CircleExclamationPoint, SearchX } from 'lucide-react'
+import { ShieldX, SearchX } from 'lucide-react'
 import type { CurrentUser } from '@naf-sheets/shared'
 import { AppBar } from '../components/AppBar'
 import { Link } from '../lib/router'
@@ -17,7 +17,7 @@ export function DeniedScreen({ reason }: { reason: string }) {
       <AppBar user={null} showNav={false} />
       <main id="main" className="page" data-screen="denied">
         <section className="panel">
-          <CircleExclamationPoint className="panel__icon" aria-hidden="true" />
+          <ShieldX className="panel__icon" aria-hidden="true" />
           <h1>{t.denied.title}</h1>
           <p>{t.denied.reasons[reason] ?? t.denied.generic}</p>
           <a className="button" href="/">

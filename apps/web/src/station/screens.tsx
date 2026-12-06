@@ -2,7 +2,7 @@
 // name matching. The platform shows no sheet of its own: it only links.
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, ChevronLeft, CircleCheck, ExternalLink, FileSpreadsheet, LoaderCircle, Pause, Play, Plus, RefreshCw, RotateCcw, Trash2, TriangleAlert, Unlink } from 'lucide-react'
+import { ChevronLeft, CircleCheck, ExternalLink, Link2, LoaderCircle, Pause, Play, Plus, RefreshCw, Sheet, TriangleAlert, Undo2, Unlink } from 'lucide-react'
 import type { CurrentUser } from '@naf-sheets/shared'
 import { AppBar } from '../components/AppBar'
 import { PageHeader } from '../components/PageHeader'
@@ -116,7 +116,7 @@ export function LinksScreen({ user }: { user: CurrentUser | null }) {
         {load.kind === 'error' ? <Failed message={load.message} retry={retry} /> : null}
         {load.kind === 'ready' && links.length === 0 ? (
           <section className="panel">
-            <ArrowLeftRight className="panel__icon" aria-hidden="true" />
+            <Link2 className="panel__icon" aria-hidden="true" />
             <p>{s.links.empty}</p>
           </section>
         ) : null}
@@ -195,7 +195,7 @@ function LinkCard({ link }: { link: LinkSummary }) {
     <Link href={`/links/${encodeURIComponent(link.id)}`} className="card station-card" data-testid="link-card">
       <div className="station-card__head">
         <span className={`station-card__icon station-card__icon--${tone}`}>
-          <FileSpreadsheet className="icon" aria-hidden="true" />
+          <Sheet className="icon" aria-hidden="true" />
         </span>
         <div className="station-card__titles">
           <h2>
@@ -528,7 +528,7 @@ function NewLinkWizard({ user }: { user: CurrentUser | null }) {
             ) : null}
             <div className="card__actions">
               <button type="button" className="button button--primary" onClick={() => void create()} disabled={submit.kind === 'saving' || !previewed}>
-                {submit.kind === 'saving' ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <ArrowLeftRight className="icon" aria-hidden="true" />}
+                {submit.kind === 'saving' ? <LoaderCircle className="icon spin" aria-hidden="true" /> : null}
                 {submit.kind === 'saving' ? s.wizard.creating : s.wizard.create}
               </button>
             </div>
@@ -787,7 +787,7 @@ function ConflictLine({
         <span className="badge badge--neutral">{s.link.valueRestored}</span>
       ) : isAdmin && field ? (
         <button type="button" className="button button--small button--ghost" disabled={busy} onClick={() => void act(() => stationApi.restoreConflict(linkId, logId), s.link.restoreValueDone)}>
-          <RotateCcw className="icon" aria-hidden="true" />
+          <Undo2 className="icon" aria-hidden="true" />
           {s.link.restoreValue}
         </button>
       ) : null}
@@ -831,7 +831,7 @@ function DeletedPanel({
                       <span className="badge badge--neutral">{s.link.restored}</span>
                     ) : isAdmin ? (
                       <button type="button" className="button button--small" disabled={busy} onClick={() => void act(() => stationApi.restoreDeleted(linkId, d.id), s.link.restoreDone)}>
-                        <RotateCcw className="icon" aria-hidden="true" />
+                        <Undo2 className="icon" aria-hidden="true" />
                         {s.link.restore}
                       </button>
                     ) : null}
@@ -1033,7 +1033,7 @@ function UnmapButton({ name, onDone }: { name: string; onDone: () => void }) {
   return (
     <div className="row-actions">
       <button type="button" className="button button--small button--ghost" data-name={name} disabled={status.kind === 'removing'} onClick={() => void remove()}>
-        <Trash2 className="icon" aria-hidden="true" />
+        <Unlink className="icon" aria-hidden="true" />
         {status.kind === 'removing' ? s.names.removing : s.names.remove}
       </button>
       {status.kind === 'error' ? (

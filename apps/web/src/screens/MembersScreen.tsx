@@ -7,7 +7,7 @@
 // screen explains both next to the controls it disables.
 
 import { useEffect, useState } from 'react'
-import { Ban, CircleCheck, LoaderCircle, RefreshCw, Save, Users } from 'lucide-react'
+import { CircleCheck, CircleSlash, LoaderCircle, RefreshCw, RotateCcw, Save, UserX, Users } from 'lucide-react'
 import type { CurrentUser, PlatformMember, PlatformRole, UpdatePlatformMemberResponse } from '@naf-sheets/shared'
 import { AdminPage } from '../components/AdminPage'
 import { Notice } from '../components/Notice'
@@ -239,7 +239,7 @@ function MemberRow({
             </span>
           ) : (
             <span className="badge badge--neutral" data-testid="member-status">
-              <Ban className="icon" aria-hidden="true" />
+              <CircleSlash className="icon" aria-hidden="true" />
               {t.members.status.suspended}
             </span>
           )}
@@ -249,7 +249,7 @@ function MemberRow({
                 <p className="small">{t.members.suspendConfirm}</p>
                 <div className="row-actions">
                   <button type="button" className="button button--small button--danger" onClick={() => void save({ active: false }, t.members.suspended)} disabled={busy} data-testid="member-suspend-yes">
-                    {busy ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <Ban className="icon" aria-hidden="true" />}
+                    {busy ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <UserX className="icon" aria-hidden="true" />}
                     {busy ? t.members.saving : t.members.suspendYes}
                   </button>
                   <button type="button" className="button button--small" onClick={() => setConfirming(false)} disabled={busy}>
@@ -259,13 +259,13 @@ function MemberRow({
               </div>
             ) : (
               <button type="button" className="button button--small" onClick={() => setConfirming(true)} disabled={busy} data-testid="member-suspend">
-                <Ban className="icon" aria-hidden="true" />
+                <UserX className="icon" aria-hidden="true" />
                 {t.members.suspend}
               </button>
             )
           ) : (
             <button type="button" className="button button--small" onClick={() => void save({ active: true }, t.members.reactivated)} disabled={busy} data-testid="member-reactivate">
-              {busy ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <CircleCheck className="icon" aria-hidden="true" />}
+              {busy ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <RotateCcw className="icon" aria-hidden="true" />}
               {busy ? t.members.saving : t.members.reactivate}
             </button>
           )}

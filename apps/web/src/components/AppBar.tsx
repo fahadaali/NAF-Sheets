@@ -1,7 +1,7 @@
 // The platform's header: NAF's logo and the platform's name, the main
 // sections, and who is signed in. The current section is marked.
 
-import { ArrowLeftRight, Settings, Users } from 'lucide-react'
+import { Link2, Settings, UserRoundCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { CurrentUser } from '@naf-sheets/shared'
 import { Link, useRoute } from '../lib/router'
@@ -28,8 +28,8 @@ function sectionOf(route: Route): Section {
 }
 
 const SECTIONS: { id: Exclude<Section, null>; href: string; label: string; Icon: LucideIcon }[] = [
-  { id: 'links', href: '/', label: t.nav.links, Icon: ArrowLeftRight },
-  { id: 'names', href: '/names', label: t.nav.names, Icon: Users },
+  { id: 'links', href: '/', label: t.nav.links, Icon: Link2 },
+  { id: 'names', href: '/names', label: t.nav.names, Icon: UserRoundCheck },
   { id: 'settings', href: '/settings', label: t.nav.settings, Icon: Settings },
 ]
 

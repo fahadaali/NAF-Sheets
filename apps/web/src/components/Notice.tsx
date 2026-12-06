@@ -1,9 +1,9 @@
-import { CircleExclamationPoint, Info, TriangleExclamationPoint } from 'lucide-react'
+import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 type Tone = 'danger' | 'warning' | 'info'
 
-const ICONS = { danger: CircleExclamationPoint, warning: TriangleExclamationPoint, info: Info } as const
+const ICONS = { danger: CircleAlert, warning: TriangleAlert, info: Info } as const
 
 /**
  * An inline message with an icon and a label (never colour alone). Errors and
