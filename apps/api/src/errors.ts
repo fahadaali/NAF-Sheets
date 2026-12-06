@@ -26,6 +26,8 @@ export const MESSAGES = {
   last_active_admin:
     'لم يُحفظ التغيير: هذا آخر مسؤول نشط في المنصة، وبدونه لا يستطيع أحد إدارتها. رقِّ عضواً آخر إلى «مسؤول» أولاً، ثم أعد المحاولة.',
   member_changed: 'تغيّر دور هذا العضو أو حالته في أثناء طلبك، فلم يُحفظ شيء. حدّث الصفحة ثم أعد المحاولة.',
+  // The shell's appearance (src/routes/shell.ts).
+  invalid_theme: 'الوضع غير معروف. اختر «يتبع النظام» أو «الوضع الفاتح» أو «الوضع الداكن».',
 } as const
 
 export type ErrorKey = keyof typeof MESSAGES
@@ -47,6 +49,7 @@ const CODES: Record<ErrorKey, ApiErrorCode> = {
   cannot_change_self: 'cannot_change_self',
   last_active_admin: 'last_active_admin',
   member_changed: 'member_changed',
+  invalid_theme: 'invalid_request',
 }
 
 export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 500 | 503
