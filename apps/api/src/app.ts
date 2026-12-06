@@ -38,6 +38,8 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   // ── Public: registered before the guard, and listed in PUBLIC_PATHS /
   //    PUBLIC_PREFIXES so naf-auth treats them as public too.
   app.get('/health', (c) => c.json({ ok: true }))
+  // The hub's origin for «كل المنصات» on /denied, where there is no session (AUTH_ISSUER; never written in the web code).
+  app.get('/auth/hub', (c) => c.json({ home: c.env.AUTH_ISSUER }))
   app.get('/auth/callback', (c) => handleCallback(c.req.raw, c.env, authConfig(c.env)))
   app.post('/auth/logout', (c) => handleLogout(c.req.raw, c.env, authConfig(c.env)))
   // All methods: naf-auth answers anything but POST with its own 405.

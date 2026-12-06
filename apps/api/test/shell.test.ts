@@ -94,3 +94,11 @@ describe('PUT /api/shell/theme', () => {
     expect(isArabic(body.message)).toBe(true)
   })
 })
+
+describe('GET /auth/hub', () => {
+  it('gives the hub origin without a session, for «كل المنصات» on /denied', async () => {
+    const res = await call(testApp(), 'GET', '/auth/hub')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ home: 'https://app.naflaw.sa' })
+  })
+})
