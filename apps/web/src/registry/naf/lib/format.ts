@@ -393,7 +393,7 @@ const WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأر�
  */
 export function formatWeekday(value: Date | string | number): string {
   const { year, month, day } = zoned(value)
-  return WEEKDAYS[new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay()]
+  return WEEKDAYS[new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay()] ?? ""
 }
 
 /** نظام ٢٤ ساعة: "14:30" */

@@ -1,5 +1,5 @@
 // naf-format — the functions this package needs, copied unchanged from the
-// registry fahadaali/naf-ui v2.41.0 (registry/naf/lib/format.ts; pin in
+// registry fahadaali/naf-ui v2.43.0 (registry/naf/lib/format.ts; pin in
 // .naf-version): isolate, formatNumber, formatCount and COUNT_FORMS, with the
 // constants they read. Refresh them whenever the pin rises; never edit them
 // here, and never write a formatter of its own beside them (naf-ui CLAUDE.md §8).

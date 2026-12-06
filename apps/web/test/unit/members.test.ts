@@ -91,6 +91,6 @@ describe('strings', () => {
     expect(t.members.roles.admin).toBe('مسؤول')
     expect(t.members.roles.viewer).toBe('مستخدم (اطّلاع)')
     expect(t.members.status).toEqual({ active: 'نشط', suspended: 'معطّل' })
-    expect(t.members.savedRole(t.members.roles.viewer)).toBe('تم تغيير الصلاحية إلى «مستخدم (اطّلاع)»')
+    expect(t.members.savedRole('مستخدم (اطّلاع)')).toBe('تم تغيير الصلاحية إلى «مستخدم (اطّلاع)»')
   })
 })

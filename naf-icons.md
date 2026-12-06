@@ -1170,7 +1170,7 @@
 
 القاعدة أعلاه تقول *ماذا* يُقلب ولا تقول *متى*. والفرق يغيّر التنفيذ كاملاً، فاختلاف الأصل بين نوعَي الأيقونات يوجب كتلتين لا واحدة:
 
-**(أ) أيقونات ذات اسم واحد لا نظير له** — `Send` `LogOut` `LogIn` `Reply` `ExternalLink`. ‏Lucide ترسمها لاتينية، فتُقلب في **RTL**.
+**(أ) أيقونات ذات اسم واحد لا نظير له** — `Send` `LogOut` `LogIn` `Reply` `ExternalLink` `Undo2`. ‏Lucide ترسمها لاتينية، فتُقلب في **RTL**.
 
 **(ب) أيقونات الاتجاه المزدوج** — `ArrowLeft`/`ArrowRight` و`ChevronLeft`/`ChevronRight`، و`PanelRight` التي تضع عمود اللوحة في جهة البداية. هذه الخريطة تختار الاسم **بمظهره في RTL** («رجوع → `ArrowRight`»، «التالي → `ArrowLeft`») لأن RTL هو الأصل، فرسمها الطبيعي صحيح هنا والقلب في **LTR**.
 
@@ -1180,7 +1180,8 @@
 [dir='rtl'] .lucide-log-out,
 [dir='rtl'] .lucide-log-in,
 [dir='rtl'] .lucide-external-link,
-[dir='rtl'] .lucide-reply { transform: scaleX(-1); }
+[dir='rtl'] .lucide-reply,
+[dir='rtl'] .lucide-undo-2 { transform: scaleX(-1); }
 
 /* (ب) اتجاه مزدوج — الاسم مختار لـRTL، يُقلب في LTR */
 [dir='ltr'] .lucide-arrow-left,

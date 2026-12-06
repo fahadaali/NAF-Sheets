@@ -196,9 +196,6 @@ export function Layout({
   const role = user ? t.members.roles[user.role] : undefined
   return (
     <AppShell>
-      <a className="sr-only rounded-sm bg-card px-4 py-2 text-foreground focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50" href="#main">
-        {t.skipToContent}
-      </a>
       <Rail homeHref={shell?.home ?? null} platforms={shell?.platforms ?? []} currentId={shell?.platformId} mark={<NafLogo variant="mark" onSurface="deep" className="h-8" />}>
         <RailItem
           href="/settings"
@@ -224,7 +221,7 @@ export function Layout({
             <AccountMenu name={user?.name ?? null} email={user?.email ?? undefined} role={role} theme={prefs.theme} onThemeChange={setTheme} onLogout={signOut} />
           </HeaderEnd>
         </AppHeader>
-        <AppContent id="main" data-screen={screen}>
+        <AppContent data-screen={screen}>
           <Page width={width} className="flex flex-col gap-6">
             {children}
           </Page>

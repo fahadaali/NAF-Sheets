@@ -769,7 +769,7 @@ function ConflictLine({ linkId, logId, conflict, isAdmin, busy, act }: { linkId:
         <Badge variant="default">{s.link.valueRestored}</Badge>
       ) : isAdmin && field ? (
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => stationApi.restoreConflict(linkId, logId), s.link.restoreValueDone)}>
-          <Undo2 aria-hidden="true" className="rtl:-scale-x-100" />
+          <Undo2 aria-hidden="true" />
           {s.link.restoreValue}
         </Button>
       ) : null}
@@ -799,7 +799,7 @@ function DeletedPanel({ linkId, deleted, isAdmin, busy, act }: { linkId: string;
                     <Badge variant="default">{s.link.restored}</Badge>
                   ) : isAdmin ? (
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(() => stationApi.restoreDeleted(linkId, d.id), s.link.restoreDone)}>
-                      <Undo2 aria-hidden="true" className="rtl:-scale-x-100" />
+                      <Undo2 aria-hidden="true" />
                       {s.link.restore}
                     </Button>
                   ) : null}

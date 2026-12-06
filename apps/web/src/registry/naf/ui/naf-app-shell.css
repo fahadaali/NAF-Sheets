@@ -956,7 +956,8 @@
 .naf-platforms-link:focus-visible,
 .naf-account:focus-visible,
 .naf-account-menu-item:focus-visible,
-.naf-crumb:focus-visible {
+.naf-crumb:focus-visible,
+.naf-skip-link:focus-visible {
   outline: var(--focus-ring-width) solid var(--ring);
   outline-offset: var(--focus-ring-offset);
 }
@@ -1309,6 +1310,34 @@
   }
 }
 
+
+/* ── رابط التخطّي ──
+   أوّل عنصر في الهيكل. مخفيّ حتى يبلغه المفتاح Tab، ثم يظهر في زاوية
+   البداية فوق كل شيء. الحلقة حلقة الهيكل المسجّلة أدناه. */
+.naf-skip-link {
+  position: fixed;
+  inset-block-start: var(--space-4);
+  inset-inline-start: var(--space-4);
+  z-index: 60;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--space-8)));
+}
+
+.naf-skip-link:focus-visible {
+  transform: none;
+}
+
+/* المحتوى هدف التخطّي، لا عنصر تفاعلي: لا حلقة عليه حين يصله التركيز. */
+.naf-content:focus {
+  outline: none;
+}
+
 /* ============================================================
    قلب الأيقونات في الاتجاه — الكتلتان من naf-icons.md «قواعد القلب».
 
@@ -1325,6 +1354,8 @@
 [dir='rtl'] .lucide-log-in,
 [dir='rtl'] .lucide-external-link,
 [dir='rtl'] .lucide-reply,
+/* التراجع: السهم ينحني إلى الخلف، والخلف يمين في RTL. */
+[dir='rtl'] .lucide-undo-2,
 /* المحاذاة: الاسم منطقيّ والرسم لاتينيّ — `TextAlignStart` أسطرٌ
    محاذاةً لليسار. فتُقلب في RTL ليصير مبدأ السطر يمينه. */
 [dir='rtl'] .lucide-text-align-start,

@@ -15,7 +15,6 @@ export const t = {
   shortName: APP_SHORT_NAME,
   /** Panel header line: «رأس لوحة «أوراق العمل»». */
   tagline: 'ربط جداول البيانات بأداة إدارة المشاريع',
-  skipToContent: 'تخطٍّ إلى المحتوى',
   nav: {
     links: 'الملفات المربوطة',
     names: 'مطابقة الأسماء',
