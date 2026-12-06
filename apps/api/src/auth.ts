@@ -53,7 +53,7 @@ export function authConfig(env: Env): AuthConfig {
 
 /** Platform role from `members.role`; anything unexpected is treated as read-only. */
 export function platformRole(role: string): PlatformRole {
-  return role === 'admin' || role === 'editor' ? role : 'viewer'
+  return role === 'admin' ? 'admin' : 'viewer'
 }
 
 /**

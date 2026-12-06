@@ -38,7 +38,7 @@ export const t = {
     loading: 'جارٍ تحميل الأعضاء',
     refresh: 'تحديث',
     columns: { member: 'العضو', email: 'البريد الإلكتروني', role: 'الصلاحية', status: 'الحالة', lastSeen: 'آخر دخول' },
-    roles: { admin: 'مسؤول', editor: 'محرّر', viewer: 'مستخدم (اطّلاع)' } as Record<string, string>,
+    roles: { admin: 'مسؤول', viewer: 'مستخدم (اطّلاع)' } as Record<string, string>,
     roleLabel: (member: string) => `دور ${member}`,
     saveRole: 'حفظ',
     status: { active: 'نشط', suspended: 'معطّل' },

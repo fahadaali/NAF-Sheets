@@ -39,17 +39,17 @@ describe('members API client', () => {
   it('GET /api/admin/members and PUT /api/admin/members/:userId with the body as given', async () => {
     const calls: Call[] = []
     await createApiClient({ fetch: fakeFetch(200, { members: [] }, calls) }).listMembers()
-    const res = await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'editor'), changed: true, nafIdReport: 'sent' }, calls) }).updateMember('u/1', {
-      role: 'editor',
+    const res = await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'admin'), changed: true, nafIdReport: 'sent' }, calls) }).updateMember('u/1', {
+      role: 'admin',
     })
-    await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'editor', false), changed: true, nafIdReport: 'failed' }, calls) }).updateMember('u-2', { active: false })
+    await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'viewer', false), changed: true, nafIdReport: 'failed' }, calls) }).updateMember('u-2', { active: false })
     expect(res.nafIdReport).toBe('sent')
     expect(calls.map((c) => [c.init.method, c.url])).toEqual([
       ['GET', '/api/admin/members'],
       ['PUT', '/api/admin/members/u%2F1'],
       ['PUT', '/api/admin/members/u-2'],
     ])
-    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ role: 'editor' })
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ role: 'admin' })
     expect(JSON.parse(String(calls[2]?.init.body))).toEqual({ active: false })
   })
 
@@ -69,7 +69,7 @@ describe('memberLock', () => {
   it('locks the last active admin, and only them', () => {
     const only = member('a', 'admin')
     const suspendedAdmin = member('b', 'admin', false)
-    const list = [only, suspendedAdmin, member('c', 'editor')]
+    const list = [only, suspendedAdmin, member('c', 'viewer')]
     expect(memberLock(only, 'me', list)).toBe('last_admin')
     expect(memberLock(suspendedAdmin, 'me', list)).toBeNull()
     expect(memberLock(list[2]!, 'me', list)).toBeNull()

@@ -76,7 +76,7 @@ describe('migrations', () => {
   })
 
   it('enforce CHECK constraints on enumerated columns', async () => {
-    const owner = await seedMember('editor')
+    const owner = await seedMember('viewer')
     expect(
       await rejects(
         `INSERT INTO workbooks (id, title, owner_id, source, current_snapshot_version, created_at, updated_at) VALUES ('w-x', 't', ?1, 'xlsx', 1, 'x', 'x')`,
@@ -127,7 +127,7 @@ describe('migrations', () => {
   })
 
   it('keep a task to one row per Basecamp recording and one assignee entry despite NULL ids', async () => {
-    const owner = await seedMember('editor')
+    const owner = await seedMember('viewer')
     const sheetId = await insertSheet(await insertWorkbook(owner.id))
     const recording = Math.floor(Math.random() * 1e12)
     await db()
@@ -154,5 +154,23 @@ describe('migrations', () => {
     expect(await rejects(`UPDATE audit_log SET action = 'test.changed' WHERE action = 'test.append'`)).toMatch(/append-only/)
     expect(await rejects(`DELETE FROM audit_log WHERE action = 'test.append'`)).toMatch(/append-only/)
     expect(await rejects(`INSERT INTO audit_log (at, action, entity_type, entity_id, details_json) VALUES ('x', 'a', 'b', 'c', 'not json')`)).toMatch(/CHECK/)
+  })
+})
+
+describe('0018: two platform roles', () => {
+  it('turns every «editor» into «viewer» and leaves admins and the rest of the row alone', async () => {
+    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0018_'))
+    expect(migration).toBeDefined()
+    const editor = await seedMember('viewer')
+    const admin = await seedMember('admin')
+    await db().prepare(`UPDATE members SET role = 'editor' WHERE user_id = ?1`).bind(editor.id).run()
+    for (const query of migration!.queries) await db().prepare(query).run()
+    const rows = await db()
+      .prepare(`SELECT user_id, role, display_name, is_active FROM members WHERE user_id IN (?1, ?2)`)
+      .bind(editor.id, admin.id)
+      .all<{ user_id: string; role: string; display_name: string; is_active: number }>()
+    const byId = new Map(rows.results.map((r) => [r.user_id, r]))
+    expect(byId.get(editor.id)).toMatchObject({ role: 'viewer', display_name: editor.name, is_active: 1 })
+    expect(byId.get(admin.id)).toMatchObject({ role: 'admin' })
   })
 })

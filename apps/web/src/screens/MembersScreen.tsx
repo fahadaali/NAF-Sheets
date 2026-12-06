@@ -30,7 +30,7 @@ type Change = 'role' | 'revoke' | 'grant'
 /** A change that reached the platform but not the hub: kept on screen (naf-terms.md «رسائل الصلاحية»). */
 type Report = { change: Change; report: UpdatePlatformMemberResponse['nafIdReport'] }
 
-const ROLES: PlatformRole[] = ['admin', 'editor', 'viewer']
+const ROLES: PlatformRole[] = ['admin', 'viewer']
 
 export function MembersScreen({ user, userSettled }: { user: CurrentUser | null; userSettled: boolean }) {
   return (

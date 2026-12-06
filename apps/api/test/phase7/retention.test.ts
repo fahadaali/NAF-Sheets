@@ -155,7 +155,7 @@ describe('planRetention (pure)', () => {
 describe('runBackup with retention', () => {
   it('removes old runs’ files from BACKUPS only, logs each removal, and deletes nothing else anywhere', async () => {
     // Era: 1999. 40 complete daily runs (Nov 20 → Dec 29), a failed one and an old manifest-less one.
-    const owner = await seedMember('editor')
+    const owner = await seedMember('viewer')
     await createWorkbook(app, owner, 'ملف حيّ لا يُمس')
     await env.ATTACHMENTS.put(`retention-test/${crypto.randomUUID()}`, 'live attachment')
     const shared = `snapshots/workbooks/retention-wb/snapshots/1.json`
@@ -317,8 +317,8 @@ describe('runBackup with retention', () => {
 describe('retention settings and the admin view', () => {
   it('admins read and change the policy (validated, audited); the list shows what the last run removed', async () => {
     const admin = await seedMember('admin')
-    const editor = await seedMember('editor')
-    expect((await call(app, 'PUT', '/api/admin/backups/retention', { user: editor, body: { keepDaily: 10, keepMonthly: 6 } })).status).toBe(403)
+    const viewer = await seedMember('viewer')
+    expect((await call(app, 'PUT', '/api/admin/backups/retention', { user: viewer, body: { keepDaily: 10, keepMonthly: 6 } })).status).toBe(403)
     for (const bad of [{ keepDaily: 0, keepMonthly: 12 }, { keepDaily: 30, keepMonthly: -1 }, { keepDaily: 1.5, keepMonthly: 2 }, { keepDaily: 400, keepMonthly: 2 }, { keepDaily: 30 }]) {
       const res = await call(app, 'PUT', '/api/admin/backups/retention', { user: admin, body: bad })
       expect(res.status).toBe(400)
