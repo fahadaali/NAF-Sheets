@@ -5,7 +5,7 @@
 // may do on this platform comes from `members.role` and the workbook tables.
 
 import { createConfig, honoMiddleware } from 'naf-auth'
-import type { AuthConfig } from 'naf-auth'
+import type { AuthConfig, Claims } from 'naf-auth'
 import type { MiddlewareHandler } from 'hono'
 import type { PlatformRole } from '@naf-sheets/shared'
 import type { Env } from './env'
@@ -21,6 +21,8 @@ export interface AuthUser {
 
 export interface AppVariables {
   user: AuthUser
+  /** The verified token's claims (naf-auth v3.5.0+), among them `picture`. */
+  claims?: Claims
 }
 
 export interface AppEnv {
