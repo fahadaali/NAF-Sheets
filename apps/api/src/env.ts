@@ -75,7 +75,7 @@ export interface Env {
   RESEND_API_KEY?: string
   /**
    * Var (dashboard): sender of alert emails, `Name <address>`, the address on
-   * the domain verified in Resend. Default `NAF Sheets <sheets@naflaw.sa>`.
+   * the domain verified in Resend. Default `ناف — أوراق العمل <sheets@naflaw.sa>` (packages/station-sheet ALERT_SENDER).
    */
   ALERT_EMAIL_FROM?: string
   /** Var (dashboard): comma-separated recipients; unset → every active `admin` member. */

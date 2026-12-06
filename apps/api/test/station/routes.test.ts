@@ -345,7 +345,7 @@ describe('names', () => {
 })
 
 describe('alert emails', () => {
-  const resendEnv = (h: Harness, extra: Partial<Env> = {}): Env => ({ ...h.env, RESEND_API_KEY: 're_test', ALERT_EMAIL_FROM: 'NAF Sheets <sheets@naflaw.sa>', ALERT_EMAIL_TO: 'owner@example.com', ...extra }) as Env
+  const resendEnv = (h: Harness, extra: Partial<Env> = {}): Env => ({ ...h.env, RESEND_API_KEY: 're_test', ALERT_EMAIL_FROM: 'ناف — أوراق العمل <sheets@naflaw.sa>', ALERT_EMAIL_TO: 'owner@example.com', ...extra }) as Env
 
   it('sends one email after the batch window, from the configured sender, and never twice', async () => {
     const s = await setup()
@@ -360,7 +360,7 @@ describe('alert emails', () => {
     }
     expect(await sendDueAlerts(resendEnv(s.h), { fetch, now: () => Date.now() })).toBe(1)
     expect(sent[0]!.url).toBe('https://api.resend.com/emails')
-    expect(sent[0]!.body).toMatchObject({ from: 'NAF Sheets <sheets@naflaw.sa>', to: ['owner@example.com'] })
+    expect(sent[0]!.body).toMatchObject({ from: 'ناف — أوراق العمل <sheets@naflaw.sa>', to: ['owner@example.com'] })
     expect(sent[0]!.body.subject).toContain('الاتصال المؤسسي والتسويق')
     expect(await sendDueAlerts(resendEnv(s.h), { fetch, now: () => Date.now() })).toBe(0)
     expect(sent).toHaveLength(1)

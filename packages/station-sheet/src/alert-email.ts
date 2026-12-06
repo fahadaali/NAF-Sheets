@@ -7,6 +7,7 @@
 // window go out together. Nothing is emailed when a problem is resolved.
 
 import type { IsoDateTime } from '@naf-sheets/shared'
+import { COUNT_FORMS, formatCount, formatNumber, isolate } from './registry/naf-format'
 
 export type StationAlert =
   /** A name in «المسميات» has no Basecamp person. `suggestion`: the person the title had before. */
@@ -158,15 +159,13 @@ function itemOf(alert: StationAlert, origin: string): Item {
 /** « (الصفوف 4، 9، 12)» — at most ten, then «…». */
 export function rowList(rows: readonly number[] | undefined): string {
   if (!rows || rows.length === 0) return ''
-  const shown = rows.slice(0, 10).join('، ')
+  const shown = rows.slice(0, 10).map(formatNumber).join('، ')
   return ` (${rows.length === 1 ? 'الصف' : 'الصفوف'} ${shown}${rows.length > 10 ? '، …' : ''})`
 }
 
+/** «‹صفوف›»: formatCount(n, COUNT_FORMS.row) from naf-format (naf-terms.md «أوراق العمل»). */
 function rowsText(n: number): string {
-  if (n === 1) return 'صف واحد'
-  if (n === 2) return 'صفين'
-  if (n >= 3 && n <= 10) return `${n} صفوف`
-  return `${n} صفاً`
+  return formatCount(n, COUNT_FORMS.row)
 }
 
 const escapeHtml = (s: string): string =>
@@ -198,7 +197,8 @@ const EMAIL = {
 export function composeAlertEmail(alerts: readonly StationAlert[], options: ComposeOptions): AlertEmail {
   const items = alerts.map((a) => itemOf(a, options.origin))
   const subject =
-    items.length === 1 ? `NAF Sheets — ${items[0]!.title}` : `NAF Sheets — ${items.length} مشكلات أوقفت المزامنة`
+    items.length === 1 ? `${APP_NAME}: ${items[0]!.title}` : // The verb cannot agree with every count («مشكلتان أوقفتا»), so the count stands alone (CLAUDE.md §8).
+        `${APP_NAME}: مشكلات أوقفت المزامنة: ${isolate(formatNumber(items.length))}`
   const button = (b: { label: string; url: string }, primary: boolean): string =>
     `<a href="${escapeHtml(b.url)}" style="display:inline-block;padding:8px 16px;margin-left:8px;border-radius:${EMAIL.radiusControl};text-decoration:none;${
       primary ? `background:${EMAIL.primary};color:${EMAIL.primaryForeground};` : `background:${EMAIL.card};color:${EMAIL.foreground};border:1px solid ${EMAIL.border};`
@@ -235,7 +235,10 @@ ${blocks}
   return { subject, html, text }
 }
 
-export const ALERT_SENDER = 'NAF Sheets <sheets@naflaw.sa>'
+/** naf-terms.md §١٢ «أسماء المنصات في التطبيق»: the sender's name and the start of every subject. */
+const APP_NAME = 'ناف — أوراق العمل'
+
+export const ALERT_SENDER = `${APP_NAME} <sheets@naflaw.sa>`
 
 /**
  * The Resend API call (POST /emails). `idempotencyKey` (e.g. the batch's keys
