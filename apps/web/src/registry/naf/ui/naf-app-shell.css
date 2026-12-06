@@ -1,0 +1,1381 @@
+/* ============================================================
+   هيكل ناف الموحّد — ثلاث طبقات: شريط المنصات، ولوحة الأقسام، ومساحة
+   العمل. ولكلٍّ سؤالٌ واحد: «في أيّ منصة أنا؟»، «في أيّ قسم؟»، «ماذا أفعل
+   هنا؟» — naf-terms.md §٢ «الهيكل بطبقاته الثلاث».
+
+   لماذا CSS لا Tailwind وحدها: المنصات الخمس ليست على تقنية واحدة.
+   الاستبانات والمحاسب على Tailwind، والتسويق ومستشار ناف يكتبان CSS
+   خاماً، ومولّد التقارير صفحات HTML ثابتة بلا بناء أصلاً. فلو كُتب
+   الهيكل أصنافَ Tailwind لَما استهلكه إلا اثنان، وأعاد الثلاثة كتابته
+   بأيديهم — وهو الانحراف نفسه الذي وقع أوّل مرّة: شريط جانبي بعرض 260
+   في التسويق و264 في المحاسب و300 في مستشار ناف، وثلاث نقاط انكسار
+   مختلفة، وأربع صور لزرّ الخروج.
+
+   فالهيكل ملفٌّ واحد تستورده المنصات الخمس كما هو، والمكوّن
+   `app-shell.tsx` يُصدر هذه الأصناف نفسها لمن يكتب React. لا نسختان.
+
+   كل القيم رموز من naf-theme.css. والخصائص كلها منطقية الاتجاه
+   (inline-start / inline-end) فالهيكل يعمل في RTL وLTR بلا فرع.
+
+   ── المواد ──
+   الشريط هو السطح العميق (‎--rail‎ = ‎--surface-deep‎)، أغمق ما في الشاشة
+   في الوضعين. واللوحة ومساحة العمل زجاج (‎--glass‎) — وهما اثنان من
+   الأسطح الثلاثة التي يُسمح لها به (CLAUDE.md §٦)، والثالث الحوارات.
+   ولا شيء غيرها زجاج: لا الترويسة ولا البطاقات داخل مساحة العمل.
+
+   ── التمرير ──
+   على الحاسب الهيكل بارتفاع الشاشة، والذي يتمرّر هو المحتوى داخل مساحة
+   العمل (`.naf-content`) لا النافذة: الشريط واللوحة ثابتان لا يتحرّكان مع
+   الصفحة، والترويسة في أعلى مساحة العمل بلا لصقٍ ولا خلفيةٍ تحجب ما تحتها.
+   وعلى الجوال تعود النافذة تتمرّر، فالمتصفّح يطوي شريط عنوانه ويُظهره كما
+   يتوقّع القارئ.
+   ============================================================ */
+
+/* نقطة الانكسار الوحيدة: 900 بكسل.
+
+   مكتوبة رقماً هنا لأن @media لا تقرأ var() — لا متصفّح يحلّ خاصية
+   مخصّصة داخل استعلام وسائط، وهذا قيد اللغة لا اختيار.
+
+   وهذا الملف مصدرها: الهيكل نفسه — الشريط والدرج والحجاب وزرّ القائمة
+   وقائمة الحساب — لا يُعاد انكساره في منصة أبداً.
+
+   ومنصةٌ لها تخطيطها الخاص (شبكةُ بطاقات تنطوي إلى عمود، جدولٌ يتمرّر)
+   تحتاج أن توافق النقطة نفسها، فتكتب `@media (width < 900px)` وتشير إلى
+   هذا السطر في تعليقها. الرقم واحد في المنصات الخمس، وتغييره يبدأ هنا
+   ثم يُنقل. وما استغنى عن الاستعلام يستهلك `.naf-only-mobile` و
+   `.naf-only-desktop` أدناه، أو يسأل `matchMedia('(width < 900px)')`.
+
+   والرقم 900 لا 768: الشريط واللوحة معاً 360 بكسل وحاشيتان، وعند 768
+   يبقى للمحتوى قرابة 370 — وهو أضيق من أن يحمل جدولاً أو نموذجاً من
+   عمودين. */
+
+.naf-shell {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  /* حواشي الهيكل تتّسع بمقدار المناطق الآمنة حين تُفتح الصفحة تطبيقاً —
+     env() صفرٌ في المتصفّح العادي فلا أثر لها هناك. */
+  padding-block-start: calc(var(--space-3) + env(safe-area-inset-top));
+  padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom));
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--foreground);
+}
+
+/* بقي اسماً لمن يستهلكه: الهيكل بارتفاع الشاشة دائماً على الحاسب منذ 2.0،
+   وعلى الجوال يحبس هذا الصنف التمرير في المحتوى لمن يدير لوحه بنفسه
+   (`naf-content--flush`) — محادثة أو محرّر. */
+.naf-shell--fixed {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* ── شريط المنصات ──
+   أعلاه ثابت (العلامة و«كل المنصات»)، وأسفله ثابت (المظهر والإعدادات)،
+   وبينهما قائمة المنصات تتمرّر وحدها. فالمنصة السابعة عشرة لا تدفع
+   الإعدادات خارج الشاشة ولا تُصغّر أيقونات أخواتها — تنضمّ إلى القائمة
+   وتُبلغ بالتمرير. الترتيب ترتيب لوحة الإدارة («الترتيب»)، لا يُعاد هنا. */
+
+.naf-rail {
+  width: var(--shell-rail);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+  background: var(--rail);
+  color: var(--rail-foreground);
+  border: 1px solid var(--rail-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-rail);
+  /* الحلقة نفسها بلون يُرى على السطح العميق: ‎--ring‎ الفاتح داكنٌ يقارب
+     لون الشريط فيختفي عليه. لونٌ مسجّل لا قيمة جديدة. */
+  --ring: var(--rail-foreground);
+}
+
+.naf-rail-start,
+.naf-rail-end {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* العلامة في رأس الشريط — صورة العلامة كما هي، لا يُعاد تلوينها. */
+.naf-rail-mark {
+  width: var(--space-10);
+  height: var(--space-10);
+  display: grid;
+  place-items: center;
+  margin-block-end: var(--space-2);
+}
+
+.naf-rail-mark > img,
+.naf-rail-mark > svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* القائمة تتمرّر رأسياً بلا شريط تمرير ظاهر — 80 بكسل لا تتّسع له.
+   والإبلاغ بالتمرير خطّان يحدّانها وخانةٌ مقصوصة عند الحافة.
+
+   ولا قناعَ تلاشٍ عند الطرفين: القناع يقصّ رسمَ كل ما تحته، ومنه
+   التلميح الثابت الذي يخرج عن الشريط — جُرِّب فاختفت التلميحات كلّها. */
+.naf-rail-list {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--rail-line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.naf-rail-list::-webkit-scrollbar {
+  display: none;
+}
+
+.naf-rail-item {
+  position: relative;
+  width: var(--space-12);
+  height: var(--space-12);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  /* الخانة أصغر من الشريط فانحناؤها أصغر: صفٌّ داخل لوحة — §٤ */
+  border-radius: var(--radius-row);
+  border: none;
+  padding: 0;
+  background: none;
+  color: var(--rail-muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.naf-rail-item:hover {
+  background: var(--rail-active);
+  color: var(--rail-foreground);
+}
+
+/* المنصة الحالية مقلوبة اللون: أوضح ما في الشريط، وتُعرف بلا لون حالة.
+   والعلامة `aria-current` لا صنف — فقارئ الشاشة يسمع ما يراه المبصر. */
+.naf-rail-item[aria-current='page'] {
+  background: var(--rail-foreground);
+  color: var(--rail);
+  box-shadow: var(--shadow-active);
+}
+
+/* في طبقة components: منصةٌ بلا React تكتب الصنفين فتجد شكلهما، وأصناف
+   Tailwind على المكوّن (`text-lg` على البطاقة) تغلبهما. قاعدةٌ خارج الطبقات
+   كانت تغلب كل أداة فتصغر حروف البطاقة إلى مقاس الشريط. */
+@layer components {
+  .naf-platform-icon {
+    display: grid;
+    place-items: center;
+    line-height: 1;
+  }
+
+  .naf-platform-icon--initials {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+}
+
+/* التلميح: اسم الخانة عند المرور والتركيز.
+
+   موضعه ثابت (fixed) لا مطلق: القائمة تتمرّر، والعنصر المتمرّر يقصّ ما
+   يخرج عنه أفقياً أيضاً — فتلميحٌ مطلق يُقصّ عند حافة الشريط. والجهة
+   محسوبة من الرموز: حاشية الهيكل ثم عرض الشريط ثم مسافة. والارتفاع
+   ‎--naf-tip-y‎ يضعه المكوّن من موضع الخانة عند المرور؛ ومنصةٌ بلا React
+   تضعه بسطر واحد (انظر docs في registry.json).
+
+   زخرفيٌّ لقارئ الشاشة (`aria-hidden`): الاسم في `aria-label` الرابط. */
+.naf-rail-tip {
+  position: fixed;
+  top: var(--naf-tip-y, 50%);
+  inset-inline-start: calc(var(--space-3) + var(--shell-rail) + var(--space-2));
+  transform: translateY(-50%);
+  z-index: 50;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s;
+}
+
+.naf-rail-item:hover > .naf-rail-tip,
+.naf-rail-item:focus-visible > .naf-rail-tip {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* ── لوحة الأقسام ── */
+
+/* النصّ الثانوي على الزجاج — وعلى مساحة العمل بلا إطار على الجوال، حيث
+   تقع على الخلفية الملوّنة مباشرةً. ‎--glass-muted-foreground‎ في الثيم. */
+.naf-sidebar,
+.naf-main {
+  --muted-foreground: var(--glass-muted-foreground);
+}
+
+.naf-sidebar {
+  width: var(--shell-sidebar);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--glass);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  color: var(--foreground);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-glass);
+}
+
+/* مطويّة على الحاسب بزرّ «طيّ اللوحة». لا أثر للطيّ على الجوال: هناك
+   اللوحة ورقةٌ تُفتح من «القائمة». */
+@media (width >= 900px) {
+  .naf-shell.is-panel-collapsed .naf-sidebar {
+    display: none;
+  }
+}
+
+.naf-sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  min-height: var(--shell-header);
+}
+
+.naf-sidebar-brand-name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--text-lg--line-height);
+}
+
+.naf-sidebar-brand-sub {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--muted-foreground);
+}
+
+/* القائمة تتمرّر داخل اللوحة: قسمٌ رابع عشر لا يمدّ اللوحة خارج الشاشة. */
+.naf-sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* عنوان مجموعة — «الأقسام»، «السجلّ»، «المجلّدات». */
+.naf-nav-section {
+  padding: var(--space-4) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.naf-nav-section:first-child {
+  padding-block-start: var(--space-1);
+}
+
+.naf-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-10);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-row);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: start;
+  width: 100%;
+  transition: background-color 0.12s, box-shadow 0.12s;
+}
+
+.naf-nav-link:hover {
+  background: var(--surface-inset);
+}
+
+/* القسم الحالي صفٌّ مرفوع لا ملوّن: سطحٌ أفتح وظلّ قصير — يُعرف بالشكل
+   في الوضعين، ويبقى اللون الأساسي لما يُنقر لا لما هو قائم. */
+.naf-nav-link.is-active,
+.naf-nav-link[aria-current='page'] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  box-shadow: var(--shadow-active);
+  font-weight: 600;
+}
+
+/* الأيقونة لا تنكمش حين يطول النصّ */
+.naf-nav-link > svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.naf-nav-link.is-active > svg,
+.naf-nav-link[aria-current='page'] > svg {
+  color: currentColor;
+}
+
+/* العدّاد في نهاية الصفّ — أرقامٌ جدولية معزولة الاتجاه (§٨). */
+.naf-nav-count {
+  margin-inline-start: auto;
+  min-width: var(--space-6);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ── لوحة الأقسام مركّبةً (SectionPanel) ──
+   الترتيب ثابت: الرأس، ثم الإجراء والبحث، ثم جسمٌ يتمرّر فيه التنقّل
+   وقائمة السجلّات معاً. والمنصة بلا React تكتب البنية نفسها بهذه الأصناف —
+   انظر docs/naf-section-panel.md. */
+.naf-panel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.naf-panel-search {
+  position: relative;
+}
+
+.naf-panel-search > svg {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+/* الجسم هو ما يتمرّر: قائمة محادثاتٍ طويلة لا تدفع التنقّل خارج اللوحة،
+   ولا التنقّلُ يحجز نصف اللوحة فارغاً فوقها. */
+.naf-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block-end: var(--space-3);
+}
+
+.naf-panel-body > .naf-sidebar-nav {
+  flex: none;
+  overflow: visible;
+}
+
+.naf-panel-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline: var(--space-3);
+}
+
+/* ── صفّ السجلّ (PanelRecord) — سطرٌ واحد، والإجراءات في «المزيد» ── */
+.naf-record-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-block: var(--space-1) var(--space-2);
+}
+
+.naf-record-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.naf-record-day-heading {
+  padding: var(--space-2) var(--space-3) 0;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--muted-foreground);
+}
+
+/* الزرّ فوق الصفّ في طرفه، داخل خلفية الصفّ الحاليّ لا خارجها، وموضعه
+   محجوزٌ بحشو الطرف فلا يغطّي الوقت. */
+.naf-record {
+  position: relative;
+}
+
+.naf-record-main {
+  padding-inline-end: calc(var(--space-8) + var(--space-2));
+}
+
+.naf-record-meta {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* «المزيد» موضعه محجوزٌ دائماً فلا يقفز الوقت حين يظهر. يظهر عند المرور
+   والتركيز وفي الصفّ الحاليّ، وعلى اللمس دائماً — لا مرور هناك يُظهره. */
+.naf-record-more {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background-color 0.12s;
+}
+
+.naf-record:hover .naf-record-more,
+.naf-record:focus-within .naf-record-more,
+.naf-record.is-active .naf-record-more,
+.naf-record-more[data-state='open'] {
+  opacity: 1;
+}
+
+.naf-record-more:hover {
+  background: var(--surface-inset);
+  color: var(--foreground);
+}
+
+@media (hover: none) {
+  .naf-record-more {
+    opacity: 1;
+  }
+}
+
+.naf-record-empty {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--muted-foreground);
+}
+
+.naf-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.naf-sidebar-footer {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--muted-foreground);
+}
+
+/* ── مساحة العمل ── */
+
+/* min-width: 0 لازمة لا زينة: عنصر flex عرضه الأدنى محتواه، فجدولٌ
+   عريض داخله يدفع الهيكل كلّه فيتجاوز عرض الشاشة بدل أن يتمرّر. */
+.naf-main {
+  flex: 1;
+  min-width: 0;
+  /* min-height: 0 للسبب نفسه في المحور الرأسي — المحتوى يتمرّر داخلها. */
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--glass);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-frame);
+  box-shadow: var(--shadow-glass);
+  /* clip لا hidden: يقصّ عند الانحناء ولا يصنع حاوية تمرير. */
+  overflow: clip;
+}
+
+/* الترويسة أعلى مساحة العمل. على الحاسب لا تلتصق — المحتوى تحتها هو
+   الذي يتمرّر — فلا خلفية لها تحجب. وعلى الجوال تلتصق بأعلى الشاشة
+   بخلفية الصفحة المعتمة (أدناه). */
+.naf-header {
+  position: relative;
+  height: var(--shell-header);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-inline: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  z-index: 20;
+}
+
+.naf-header-start,
+.naf-header-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* الجانبان لا ينكمشان سواءً: جانب البداية فتاتُ مسارٍ يُقصَّر بلا ضرر،
+   وجانب النهاية أزرارٌ ورقعةُ حساب بمقاسات ثابتة لا تقبل الانكماش.
+
+   وحين كان الاثنان shrink:1 كان المتصفّح يضغط جانب النهاية إلى ٨٥
+   بكسل ومحتواه يحتاج ١٢٠ — و`.naf-account-wrap` فيه `flex-shrink: 0`
+   فيرفض الانضغاط ويخرج ١٩ بكسل عن حافة الشاشة، فتُمرَّر الصفحة أفقياً
+   على ٣٧٥. قِيس في المتصفح لا استُنتج.
+
+   فيُمنع انكماش جانب النهاية ليأخذ المتصفح المساحة من الفتات — وهو ما
+   يقوله تعليق `.naf-crumb` أدناه أصلاً: «مسارٌ طويل يُقصَّر بدل أن يدفع
+   الترويسة فتتجاوز الشاشة عند 375 بكسل». */
+.naf-header-end {
+  flex-shrink: 0;
+}
+
+/* ── فتات المسار ── */
+
+.naf-crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+/* القصّ على كل فتاتة مع min-width: 0 على الحاضن: مسارٌ طويل يُقصَّر
+   بدل أن يدفع الترويسة فتتجاوز الشاشة عند 375 بكسل. */
+.naf-crumb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.naf-crumb:hover {
+  color: var(--foreground);
+}
+
+.naf-crumb.is-current {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.naf-crumb-sep {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+/* ── الأزرار الأيقونية في الترويسة ── */
+
+.naf-icon-btn {
+  width: var(--space-9);
+  height: var(--space-9);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  border: none;
+  /* صفر صراحةً: منصةٌ تنسّق `button` المجرّد تحقن حشواً هنا فينتفخ الزرّ
+     عن مقاسه. وقع في مولّد التقارير — حشو 0.85rem على كل زرّ. */
+  padding: 0;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.naf-icon-btn:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* زرّ القائمة — لا وجود له فوق نقطة الانكسار */
+.naf-menu-btn {
+  display: none;
+}
+
+/* «طيّ اللوحة» / «إظهار اللوحة» — على الحاسب وحده. ولا وجود لأيٍّ من
+   الزرّين في منصةٍ بلا لوحة أقسام. */
+.naf-shell:not(:has(.naf-sidebar)) .naf-panel-toggle,
+.naf-shell:not(:has(.naf-sidebar)) .naf-menu-btn {
+  display: none;
+}
+
+/* ── كل المنصات ──
+   الزرّ الوحيد في الترويسة بخلفية اللون الأساسي: هو الطريق من المنصة إلى
+   أخواتها، فيُرى من أوّل نظرة. وارتفاعه درجة `sm` من سلّم الأزرار. */
+
+.naf-platforms-link {
+  height: var(--space-8);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.12s;
+}
+
+.naf-platforms-link:hover {
+  background: color-mix(in oklab, var(--primary) 90%, transparent);
+}
+
+.naf-platforms-link > svg {
+  flex-shrink: 0;
+}
+
+/* منذ 2.0 أوّلُ شريط المنصات هو هذا الزرّ نفسه. منصةٌ ركّبت الشريط ولم
+   تُزل الزرّ بعد لا تعرض الطريق نفسه مرّتين. */
+.naf-shell:has(.naf-rail) .naf-platforms-link {
+  display: none;
+}
+
+/* ── لوحة تنسدل من الترويسة ──
+   الإشعارات وما يشبهها. تُثبَّت إلى الترويسة نفسها لا إلى زرّها: الزرّ
+   ليس على حافة الترويسة (قائمة الحساب بعده)، فلوحةٌ تنمو من حافته بعرضٍ
+   ثابت تخرج عن الشاشة على 375. والترويسة مُموضَعة (relative على الحاسب وsticky على الجوال) فهي حاضنة الموضع.
+
+   لذلك يبقى حاضن الزرّ بلا position — ويُعطى الزرّ نفسه relative إن حمل
+   شارة عدّ. والارتفاع من الشاشة الظاهرة لا رقماً: ما يزيد يُمرَّر داخلها. */
+
+.naf-header-panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  inset-inline-end: var(--space-4);
+  width: min(var(--page-narrow), calc(100% - var(--space-8)));
+  max-height: calc(100dvh - var(--shell-header) - env(safe-area-inset-top) - var(--space-6));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  z-index: 30;
+}
+
+/* ── قائمة الحساب ── */
+
+.naf-account-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.naf-account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  border: none;
+  background: none;
+  color: var(--foreground);
+  cursor: pointer;
+  max-width: 100%;
+  transition: background-color 0.12s;
+}
+
+.naf-account:hover {
+  background: var(--accent);
+}
+
+.naf-avatar {
+  width: var(--space-9);
+  height: var(--space-9);
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  /* نصّ على خلفية soft يأخذ الرمز strong لا الأساسي — §٦ */
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  overflow: hidden;
+}
+
+/* الصورة الشخصية تملأ الدائرة وتُقصّ إليها — مربّعةٌ مرفوعة، لكن صورةً
+   قديمة بغير نسبة لا تتمدّد. */
+.naf-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* حيث يُعرض الحساب نفسه — الملف الشخصي والتحية في شبكة المنصات. */
+.naf-avatar--lg {
+  width: calc(var(--space-12) * 2);
+  height: calc(var(--space-12) * 2);
+  font-size: var(--text-3xl);
+}
+
+/* الاسم والدرجة يختفيان دون نقطة الانكسار: الأحرف الأولى تكفي
+   للتعرّف، والترويسة على 375 بكسل لا تتّسع لسطرين ونصّ. */
+.naf-account-text {
+  display: none;
+  min-width: 0;
+  text-align: start;
+}
+
+/* سطران لا سطر: كلاهما span، والافتراضي inline — فيلتصق البريد بالدرجة
+   ويُقرآن كلمةً واحدة («fahad@naf.saمسؤول النظام»). ظهر في التصيير. */
+.naf-account-name {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.naf-account-role {
+  display: block;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.naf-account-chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform 0.15s;
+}
+
+.naf-account[aria-expanded='true'] .naf-account-chevron {
+  transform: rotate(180deg);
+}
+
+.naf-account-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + var(--space-2));
+  /* العرض من المحتوى لا رقماً مكتوباً — وسقفُه أضيق الشاشة دائماً */
+  width: max-content;
+  max-width: min(var(--page-narrow), calc(100vw - var(--space-6)));
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-2);
+  z-index: 30;
+}
+
+.naf-account-menu-header {
+  padding: var(--space-2) var(--space-3);
+}
+
+.naf-account-menu-email {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.naf-account-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: var(--space-2) 0;
+  border: none;
+}
+
+.naf-account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-row);
+  border: none;
+  background: none;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.naf-account-menu-item:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.naf-account-menu-item > svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+/* الخروج إجراء مغادرة لا هدم: يأخذ لون النصّ العادي، وتمييزه باللون
+   المدمّر يجعله يُقرأ حذفاً. §٦ — اللون للحالة لا للتشديد. */
+
+/* مجموعة المظهر داخل القائمة تُعرض صفّاً واحداً */
+.naf-account-menu-appearance {
+  padding: var(--space-2) var(--space-3);
+}
+
+/* ── المحتوى ── */
+
+/* المحتوى هو ما يتمرّر على الحاسب.
+
+   وهو حاويةٌ مسمّاة (naf-workspace): تخطيطٌ داخل الشاشة ينطوي على عرض
+   مساحة المحتوى لا عرض الشاشة. عند 900 يظهر الشريط واللوحة فتضيق المساحة
+   فجأةً إلى قرابة 430، فثلاثة أعمدةٍ معلّقة على عرض الشاشة تنكمش عند نقطة
+   الانكسار بدل أن تتّسع. وقع ذلك في شاشة المراجعة في مستشار ناف.
+
+   والعرضان اللذان تصير عندهما المساحة أعمدة:
+     ‎--workspace-grid‎ (640)     بطاقاتٌ قصيرة — مؤشرات، مصادر، خيارات
+     ‎--workspace-columns‎ (896)  ألواحٌ نصية طويلة متجاورة — مراجعة، مقارنة
+   وفي CSS العادي يُكتبان رقماً — ‎@container naf-workspace (width >= 40rem)‎
+   و‎(width >= 56rem)‎ — لأن استعلام الحاوية لا يقرأ var() كاستعلام الوسائط،
+   ويشير تعليقه إلى هذا السطر. وفي Tailwind ‎@workspace-grid:grid-cols-3‎
+   و‎@workspace-columns:grid-cols-3‎.
+
+   والاستعلام يقيس المحتوى داخل حشوة ‎.naf-content‎ (‎--space-8‎ من كل جانب)
+   لا الإطار، فالمساحة المقيسة = عرض الشاشة ناقص الشريط واللوحة والحواشي
+   والحشوة — قرابة 474 على الحاسب، قيست في /shell: شاشة 1280 ← 806.
+   فالأعمدة تُفتح عند ‎--workspace-grid‎ من شاشةٍ قرابة 1114، وعند
+   ‎--workspace-columns‎ من قرابة 1370. احسب العتبة بهذا لا بعرض الإطار.
+
+   والنافذة استثناءٌ واحد: تُرسم خارج ‎.naf-content‎ فلا يطابقها استعلام
+   الحاوية أبداً، وعرضها يتبع الشاشة أصلاً. فالأعمدة داخل نافذة تُفتح عند
+   نقطة الانكسار ‎@media (width >= 900px)‎ أعلاه. */
+.naf-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-8) var(--space-8);
+  container: naf-workspace / inline-size;
+}
+
+/* شاشة تدير تمريرها بنفسها — محادثة أو محرّر أو لوح.
+
+   الحشو والتمرير من الحاضن يكسرانها: لوحُ المحادثة يملأ الارتفاع
+   ويمرّر رسائله وحده، فحشوٌ حوله يزيح حقل الكتابة عن أسفل الشاشة،
+   وتمريرٌ ثانٍ فوق تمريره يعطي شريطَي تمرير متداخلين.
+
+   min-height: 0 لازمة: عنصر flex ارتفاعه الأدنى محتواه، فبدونها
+   يمتدّ اللوح بطول رسائله بدل أن يمرّرها داخل حدوده. */
+.naf-content--flush {
+  padding: 0;
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* حاضن الصفحة — الدرجة تُختار بصنف لا برقم يُكتب في الشاشة */
+.naf-page {
+  width: 100%;
+  margin-inline: auto;
+  max-width: var(--page-default);
+}
+
+.naf-page--narrow { max-width: var(--page-narrow); }
+.naf-page--wide { max-width: var(--page-wide); }
+.naf-page--reading { max-width: var(--page-reading); }
+.naf-page--full { max-width: none; }
+
+/* ── الحجاب والدرج ── */
+
+.naf-backdrop {
+  display: none;
+}
+
+/* ── إظهار وإخفاء حسب المقاس ── */
+
+.naf-only-mobile { display: none; }
+
+/* ── التركيز ──
+   حلقة ظاهرة على كل عنصر تفاعلي في الهيكل. §٤ تجعلها إلزامية،
+   ووضعها هنا يعني أن منصةً لا تنساها. */
+
+.naf-rail-item:focus-visible,
+.naf-rail-platforms-item:focus-visible,
+.naf-nav-link:focus-visible,
+.naf-record-more:focus-visible,
+.naf-icon-btn:focus-visible,
+.naf-platforms-link:focus-visible,
+.naf-account:focus-visible,
+.naf-account-menu-item:focus-visible,
+.naf-crumb:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* حاويات التمرير يبلغها المفتاح Tab في Chrome حين لا يسبقها عنصرٌ يُركَّز
+   داخلها — فتأخذ الحلقة نفسها، إلى الداخل لأن حافتها حافة سطح. */
+.naf-rail-list:focus-visible,
+.naf-sidebar-nav:focus-visible,
+.naf-content:focus-visible {
+  outline: var(--focus-ring-width) solid var(--ring);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+/* ── «منصات ناف» على الجوال ──
+   آخرُ خانات الشريط السفلي. الضغط عليها يمدّ عموداً إلى الأعلى بعرضها
+   فيه كل المنصات أيقوناتٍ بأسمائها، طولُه طولُ المنصات، فإن بلغ أعلى
+   الشاشة تمرّر. والضغط عليها ثانيةً يطويه. وعلى الحاسب المنصات في الشريط
+   نفسه، فالخانة مخفيّة.
+
+   وسطح العمود سطح الشريط — امتدادٌ للخانة التي خرج منها لا زجاج: الزجاج
+   لأسطحٍ أربعة لا خامس لها (CLAUDE.md §٦). وانحناؤه انحناء الشريط لأنه
+   سطحٌ بحجمه لا صفٌّ داخله. */
+
+.naf-rail-platforms {
+  display: none;
+}
+
+/* الخانة مفتوحةً تبقى مضاءة كالمرور عليها: العمود خرج منها. */
+.naf-rail-platforms-btn[aria-expanded='true'] {
+  background: var(--rail-active);
+  color: var(--rail-foreground);
+}
+
+.naf-rail-platforms-panel {
+  position: absolute;
+  inset-inline: 0;
+  /* فوق الشريط بفاصل: حافة الخانة السفلى إلى حافة الشريط ‎--space-1‎،
+     والفاصل فوقه ‎--space-2‎. */
+  bottom: calc(100% + var(--space-1) + var(--space-2));
+  /* إلى أعلى الشاشة بهامشٍ كهامش الشريط من أسفلها — وما زاد يتمرّر. */
+  max-height: calc(
+    100dvh - var(--shell-bar) - var(--space-3) * 2 - var(--space-2)
+      - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--rail);
+  color: var(--rail-foreground);
+  border: 1px solid var(--rail-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-rail);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* يمتدّ من الخانة صعوداً: القصّ يبدأ من أعلاه وينكشف حتى يبلغه.
+     والقصّ رأسيّ فلا يقلبه الاتجاه. */
+  animation: naf-rail-platforms-grow var(--motion-enter) var(--motion-ease) both;
+}
+
+.naf-rail-platforms-panel[hidden] {
+  display: none;
+}
+
+.naf-rail-platforms-panel::-webkit-scrollbar {
+  display: none;
+}
+
+.naf-rail-platforms-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--radius-row);
+  color: var(--rail-muted);
+  text-decoration: none;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.naf-rail-platforms-item:hover {
+  background: var(--rail-active);
+  color: var(--rail-foreground);
+}
+
+.naf-rail-platforms-icon {
+  display: grid;
+  place-items: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  border-radius: var(--radius-row);
+}
+
+/* المنصة الحالية مقلوبة اللون كما في الشريط. */
+.naf-rail-platforms-item[aria-current='page'] {
+  color: var(--rail-foreground);
+}
+
+.naf-rail-platforms-item[aria-current='page'] .naf-rail-platforms-icon {
+  background: var(--rail-foreground);
+  color: var(--rail);
+  box-shadow: var(--shadow-active);
+}
+
+.naf-rail-platforms-name {
+  max-width: 100%;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+@keyframes naf-rail-platforms-grow {
+  from { clip-path: inset(100% 0 0 0 round var(--radius-panel)); }
+  to   { clip-path: inset(0 0 0 0 round var(--radius-panel)); }
+}
+
+/* ============================================================
+   دون 900 بكسل: الشريط يصير درجاً
+   ============================================================ */
+
+@media (width < 900px) {
+  /* النافذة تعود تتمرّر، والهيكل عمودٌ واحد. والحشو السفلي يحجز مكان
+     الشريط السفلي فلا يختفي آخر المحتوى تحته. */
+  .naf-shell {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding: 0;
+    padding-block-end: calc(var(--shell-bar) + var(--space-6) + env(safe-area-inset-bottom));
+  }
+
+  .naf-shell--fixed {
+    box-sizing: border-box;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* ── الشريط ينزل أسفل الشاشة ──
+     خاناتٌ ثابتة لا تتغيّر بعدد المنصات: «كل المنصات»، والمنصة الحالية،
+     ثم ما في نهاية الشريط (الإشعارات والإعدادات)، ثم «منصات ناف» آخرها
+     — خمسٌ على الأكثر. المنصات الأخرى في عمود «منصات ناف» — خانةٌ لكل
+     منصة لا تتّسع لها 375 بكسل بعد السادسة. ويبقى عرض الأسماء تحت الأيقونات. */
+  .naf-rail {
+    position: fixed;
+    inset-inline: var(--space-3);
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    z-index: 35;
+    width: auto;
+    height: var(--shell-bar);
+    flex-direction: row;
+    align-items: stretch;
+    gap: var(--space-1);
+    padding: var(--space-1);
+  }
+
+  .naf-rail-start,
+  .naf-rail-list,
+  .naf-rail-end {
+    display: contents;
+  }
+
+  .naf-rail-mark,
+  .naf-rail-list > .naf-rail-item:not([aria-current='page']) {
+    display: none;
+  }
+
+  .naf-rail-item {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    border-radius: var(--radius-row);
+  }
+
+  /* التلميح يصير تسميةً ظاهرة تحت الأيقونة. */
+  .naf-rail-tip {
+    position: static;
+    transform: none;
+    max-width: 100%;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    box-shadow: none;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .naf-rail-item[aria-current='page'] .naf-rail-tip {
+    font-weight: 600;
+  }
+
+  /* «منصات ناف» آخرُ الخانات — إلى اليسار في العربية، وإلى اليمين في
+     الإنجليزية: نهاية السطر في الاتجاهين. والغلاف يأخذ نصيب خانة، والزرّ
+     يملؤه، والعمود يُقاس منه. */
+  .naf-rail-platforms {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+  }
+
+  /* ── اللوحة تصير ورقةً من أسفل الشاشة ──
+     تُفتح من «القائمة» في الترويسة. والإزاحة رأسية فلا يقلبها الاتجاه. */
+  .naf-sidebar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    width: auto;
+    /* تقف الورقة تحت الترويسة: يبقى عنوان الصفحة ظاهراً فوقها ويبقى
+       القارئ يعرف أين هو. */
+    max-height: calc(100dvh - var(--shell-header) - env(safe-area-inset-top));
+    border-radius: 0;
+    border-start-start-radius: var(--radius-panel);
+    border-start-end-radius: var(--radius-panel);
+    border-bottom: none;
+    padding-block-start: var(--space-3);
+    padding-block-end: env(safe-area-inset-bottom);
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform var(--motion-enter) var(--motion-ease),
+      visibility 0s linear var(--motion-enter);
+  }
+
+  /* مقبض الورقة — إشارة إلى أنها تُسحب وتُغلق */
+  .naf-sidebar::before {
+    content: '';
+    align-self: center;
+    flex-shrink: 0;
+    width: var(--space-10);
+    height: var(--space-1);
+    border-radius: var(--radius-control);
+    background: var(--border-strong);
+  }
+
+  .naf-sidebar.is-open {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform var(--motion-enter) var(--motion-ease), visibility 0s;
+  }
+
+  .naf-menu-btn {
+    display: grid;
+  }
+
+  .naf-panel-toggle {
+    display: none;
+  }
+
+  .naf-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: var(--overlay);
+  }
+
+  /* ── مساحة العمل بلا إطار ──
+     الشاشة كلّها مساحة العمل؛ إطارٌ زجاجيّ بحاشيتين يأكل 24 بكسل من 375. */
+  .naf-main {
+    min-height: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  /* الترويسة تلتصق بأعلى الشاشة، وشريط الحالة شفّاف في التطبيق المضاف
+     فتمتدّ تحته: الحشو العلويّ من الجهاز والارتفاع يزيد بمقداره. */
+  .naf-header {
+    position: sticky;
+    top: 0;
+    height: calc(var(--shell-header) + env(safe-area-inset-top));
+    padding-block-start: env(safe-area-inset-top);
+    padding-inline: var(--space-3);
+    background: var(--background);
+  }
+
+  /* اللوحة المنسدلة تقف فوق الشريط السفلي لا تحته: الترويسة سياق تراكبٍ
+     أدنى منه، فما نزل تحته لا يُرى ولا يُمرَّر إليه. */
+  .naf-header-panel {
+    max-height: calc(100dvh - var(--shell-header) - env(safe-area-inset-top) - var(--shell-bar) - env(safe-area-inset-bottom) - var(--space-3) - var(--space-4));
+  }
+
+  .naf-only-mobile { display: revert; }
+  .naf-only-desktop { display: none; }
+
+  /* `revert` يعيد الرابط إلى سطريّته فتنحرف خانته — الخانة تبقى عموداً. */
+  .naf-rail .naf-rail-item.naf-only-mobile { display: flex; }
+
+  .naf-content {
+    overflow-y: visible;
+    padding: var(--space-4) var(--space-3);
+  }
+
+  /* يُعاد هنا لأن قاعدة `.naf-content` أعلاه بالخصوصية نفسها وأحدث منه. */
+  .naf-content--flush {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .naf-shell--fixed .naf-main {
+    height: 100%;
+  }
+
+  /* لا حشو سفلي هنا: حشو `.naf-shell` يحجز مكان الشريط السفلي، و`.naf-main`
+     بارتفاع ما بقي بعده — فحجزه مرّة ثانية يقتطع من المحادثة مثله فوق محرّرها. */
+
+  /* دون نقطة الانكسار: الأيقونة وحدها، والاسم باقٍ تسميةً وتلميحاً */
+  .naf-platforms-link {
+    width: var(--space-8);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .naf-platforms-link-label {
+    display: none;
+  }
+}
+
+@media (width >= 900px) {
+  /* فوق نقطة الانكسار: الشريط ثابت فلا درج ولا حجاب، والحساب يقول اسمه */
+  .naf-account-text {
+    display: block;
+  }
+}
+
+/* ============================================================
+   قلب الأيقونات في الاتجاه — الكتلتان من naf-icons.md «قواعد القلب».
+
+   موضعها هنا لأن الهيكل نفسه يعرض `LogOut` في قائمة الحساب و`ChevronLeft`
+   فاصلاً لفتات المسار، في المنصات الخمس. والقاعدة كانت مكتوبة في الخريطة
+   ومطبَّقة في منصة واحدة من خمس — فكان سهم الخروج يشير إلى الخارج في
+   التسويق وإلى الداخل في الأربع الباقية. الملف المسجَّل يطبّقها مرّة
+   واحدة على الجميع.
+   ============================================================ */
+
+/* (أ) اسم واحد لا نظير له — الرسم لاتيني، فيُقلب في RTL */
+[dir='rtl'] .lucide-send,
+[dir='rtl'] .lucide-log-out,
+[dir='rtl'] .lucide-log-in,
+[dir='rtl'] .lucide-external-link,
+[dir='rtl'] .lucide-reply,
+/* المحاذاة: الاسم منطقيّ والرسم لاتينيّ — `TextAlignStart` أسطرٌ
+   محاذاةً لليسار. فتُقلب في RTL ليصير مبدأ السطر يمينه. */
+[dir='rtl'] .lucide-text-align-start,
+[dir='rtl'] .lucide-text-align-end { transform: scaleX(-1); }
+
+/* (ب) اتجاه مزدوج — الاسم مختار بمظهره في RTL، فيُقلب في LTR */
+[dir='ltr'] .lucide-arrow-left,
+[dir='ltr'] .lucide-arrow-right,
+[dir='ltr'] .lucide-chevron-left,
+[dir='ltr'] .lucide-chevron-right,
+/* اللوحة في جهة البداية، وهي اليمين في RTL — فالرسم `PanelRight` كما
+   هو، ويُقلب في LTR لتصير اللوحة يساره. */
+[dir='ltr'] .lucide-panel-right { transform: scaleX(-1); }
+
+/* شيفرون قائمة الحساب رأسيّ — لا يُقلب، ودورانه عند الفتح يبقى دورانه.
+   القاعدة أعلاه لا تمسّه (`ChevronDown` ليست في الكتلتين)، وهذا توكيد. */
+
+/* الحركة تتبع تفضيل القارئ */
+@media (prefers-reduced-motion: reduce) {
+  /* `.is-open` صراحةً: قاعدتها في كتلة الجوال أخصّ من `.naf-sidebar`
+     وحدها، فبدونها تتحرّك الورقة عند الفتح لمن طلب السكون. */
+  .naf-sidebar,
+  .naf-sidebar.is-open,
+  .naf-rail-item,
+  .naf-rail-tip,
+  .naf-account-chevron,
+  .naf-nav-link,
+  .naf-icon-btn,
+  .naf-platforms-link,
+  .naf-account,
+  .naf-account-menu-item,
+  .naf-rail-platforms-item {
+    transition: none;
+  }
+
+  .naf-rail-platforms-panel {
+    animation: none;
+  }
+}
+
+/* ═══ طبقة الرسالة العابرة (naf-notice) ═══
+   أسفل الشاشة، فوق النوافذ. وعلى الجوال يقع الشريط السفلي هناك، فترتفع
+   الطبقة بارتفاعه وحاشيته — رسالةٌ فوق «كل المنصات» و«الإعدادات» تحجبهما
+   أربع ثوانٍ. الرقم 900 نقطة الهيكل أعلى هذا الملف. */
+.naf-notice-layer {
+  padding: var(--space-4);
+  padding-block-end: calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+
+@media (width < 900px) {
+  .naf-notice-layer {
+    padding-block-end: calc(var(--shell-bar) + var(--space-3) + var(--space-2) + env(safe-area-inset-bottom));
+  }
+}
