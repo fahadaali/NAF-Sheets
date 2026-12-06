@@ -56,7 +56,7 @@ real Google and Basecamp — say which, never imply it.
 
 ### Sign-in: `naf-id` via `naf-auth`
 
-- Depend on `"naf-auth": "github:fahadaali/naf-auth#v3.4.0"` — a tag, never `main`.
+- Depend on `"naf-auth": "github:fahadaali/naf-auth#v3.5.0"` — a tag, never `main`.
 - `AUTH_ISSUER = "https://app.naflaw.sa"` (no trailing slash; compared literally).
 - `PLATFORM_ID` is a dashboard variable (`naf-sheets`), **case-sensitive**, equal to the naf-id admin panel row.
 - Authentication is central, permissions are local: `admin` creates, changes and removes links, maps names, connects the sync account; everyone else reads. Enforced in every route, not only hidden in the UI.

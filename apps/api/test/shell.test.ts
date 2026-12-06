@@ -2,7 +2,8 @@ import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import type { Env } from '../src/env'
 import type { HubFetch } from '../src/routes/shell'
-import { call, isArabic, json, seedMember, testApp } from './helpers'
+import { createApp } from '../src/app'
+import { call, isArabic, json, seedMember, testApp, testAuth } from './helpers'
 
 const withSecret = { ...(env as Env), AUTH_CLIENT_SECRET: 'platform-secret' } as Env
 
@@ -100,5 +101,35 @@ describe('GET /auth/hub', () => {
     const res = await call(testApp(), 'GET', '/auth/hub')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ home: 'https://app.naflaw.sa' })
+  })
+})
+
+describe('GET /api/shell — the appearance claim (naf-auth v3.5.0)', () => {
+  const withClaims = (claims: Record<string, unknown>): import('../src/auth').AuthMiddleware => async (c, next) => {
+    await testAuth(c, async () => {
+      c.set('claims', claims)
+      await next()
+    })
+  }
+
+  it('falls back on the token claim when the hub cannot be reached', async () => {
+    const hub = fakeHub({})
+    const member = await seedMember('viewer')
+    const app = createApp({ auth: withClaims({ sub: member.id, appearance: { theme: 'light', glass: 'clear' } }), hubFetch: hub.hubFetch })
+    const res = await call(app, 'GET', '/api/shell', { user: member, env: withSecret })
+    expect(await json(res)).toMatchObject({ appearance: { theme: 'light', glass: 'clear' } })
+  })
+
+  it('lets the account override the token snapshot', async () => {
+    const hub = fakeHub({ 'GET /api/appearance': () => Response.json({ theme: 'dark' }) })
+    const member = await seedMember('viewer')
+    const app = createApp({ auth: withClaims({ sub: member.id, appearance: { theme: 'light' } }), hubFetch: hub.hubFetch })
+    expect(await json(await call(app, 'GET', '/api/shell', { user: member, env: withSecret }))).toMatchObject({ appearance: { theme: 'dark' } })
+  })
+
+  it('gives null when neither the hub nor an older token carries it', async () => {
+    const member = await seedMember('viewer')
+    const app = createApp({ auth: withClaims({ sub: member.id }), hubFetch: fakeHub({}).hubFetch })
+    expect(await json(await call(app, 'GET', '/api/shell', { user: member, env: withSecret }))).toMatchObject({ appearance: null })
   })
 })

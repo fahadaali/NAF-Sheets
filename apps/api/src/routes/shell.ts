@@ -2,6 +2,9 @@
 // docs/naf-appearance.md):
 //
 //   GET /api/shell        the rail's platforms and the reader's appearance
+//                         (the account's, read from the hub; the token's
+//                         `appearance` claim when the hub cannot be reached —
+//                         a snapshot from sign-in that the account overrides)
 //   PUT /api/shell/theme  the reader's light/dark/system choice, written to the account
 //
 // Both hub calls carry `Authorization: Basic base64(PLATFORM_ID:AUTH_CLIENT_SECRET)`:
@@ -66,11 +69,12 @@ export function shellRoutes(options: { hubFetch?: HubFetch } = {}): Hono<AppEnv>
       hubJson(c.env, hubFetch, `/api/rail?sub=${sub}`),
       hubJson(c.env, hubFetch, `/api/appearance?sub=${sub}`),
     ])
+    const fromToken = c.get('claims')?.appearance
     return c.json<ShellResponse>({
       platformId: c.env.PLATFORM_ID,
       home: c.env.AUTH_ISSUER,
       platforms: platformsOf(rail),
-      appearance: isPlainObject(appearance) ? appearance : null,
+      appearance: isPlainObject(appearance) ? appearance : isPlainObject(fromToken) ? fromToken : null,
     })
   })
 
