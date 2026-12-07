@@ -13,6 +13,8 @@ import type { Env } from '../src/env'
 import { errorBody } from '../src/errors'
 
 export const TEST_USER_HEADER = 'x-test-user'
+/** Optional: the `picture` claim of the injected token. */
+export const TEST_PICTURE_HEADER = 'x-test-picture'
 
 export const testAuth: AuthMiddleware = async (c, next) => {
   const userId = c.req.header(TEST_USER_HEADER)
@@ -20,6 +22,8 @@ export const testAuth: AuthMiddleware = async (c, next) => {
   const member = await getMember(c.env, authConfig(c.env), userId)
   if (!member || !member.isActive) return c.json(errorBody('access_denied'), 403)
   c.set('user', { id: member.id, role: member.role, perms: member.perms })
+  const picture = c.req.header(TEST_PICTURE_HEADER)
+  c.set('claims', { sub: member.id, iss: 'test', aud: 'test', exp: 0, ...(picture ? { picture } : {}) })
   await next()
 }
 

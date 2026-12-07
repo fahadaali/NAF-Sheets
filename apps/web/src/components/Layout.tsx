@@ -218,7 +218,7 @@ export function Layout({
             <Breadcrumbs items={section ? [{ label: t.shortName, href: '/' }, { label: SECTION_LABEL[section] }] : [{ label: t.shortName }]} />
           </HeaderStart>
           <HeaderEnd>
-            <AccountMenu name={user?.name ?? null} email={user?.email ?? undefined} role={role} theme={prefs.theme} onThemeChange={setTheme} onLogout={signOut} />
+            <AccountMenu name={user?.name ?? null} email={user?.email ?? undefined} role={role} avatarUrl={user?.picture ?? undefined} theme={prefs.theme} onThemeChange={setTheme} onLogout={signOut} />
           </HeaderEnd>
         </AppHeader>
         <AppContent data-screen={screen}>

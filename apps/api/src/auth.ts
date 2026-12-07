@@ -23,7 +23,8 @@ export interface AppVariables {
   user: AuthUser
   /**
    * The verified token's claims, from naf-auth v3.5.0 on (`c.get('claims')`).
-   * The hub puts the reader's `appearance` record in them at sign-in.
+   * The hub puts the reader's `appearance` record in them at sign-in, and the
+   * member's `picture` (an absolute URL, absent when there is none).
    */
   claims?: Record<string, unknown>
 }

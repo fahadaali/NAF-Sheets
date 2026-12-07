@@ -77,6 +77,8 @@ export interface CurrentUser {
   name: string | null
   email: string | null
   role: PlatformRole
+  /** Absolute URL of the member's picture in naf-id (the token's `picture` claim); null when none. */
+  picture: string | null
 }
 
 /** GET /api/me */
