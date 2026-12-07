@@ -1,15 +1,49 @@
-// The station screens (docs/station-plan.md §6): links, new link, one link,
-// name matching. The platform shows no sheet of its own: it only links.
+// The station screens (docs/station-plan.md §6): the linked files, a new
+// link, one linked file, name matching. The platform shows no sheet of its
+// own: it only links. Built from the registry (CLAUDE.md §4); copy from
+// naf-terms.md «أوراق العمل», icons from naf-icons.md «أوراق العمل».
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, ChevronLeft, CircleCheck, ExternalLink, FileSpreadsheet, LoaderCircle, Pause, Play, Plus, RefreshCw, RotateCcw, Trash2, TriangleAlert, Unlink } from 'lucide-react'
+import {
+  ChevronLeft,
+  CircleCheck,
+  CirclePause,
+  CirclePlay,
+  ExternalLink,
+  KeyRound,
+  Link2,
+  Link2Off,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Sheet,
+  TriangleAlert,
+  Undo2,
+  Unlink,
+} from 'lucide-react'
 import type { CurrentUser } from '@naf-sheets/shared'
-import { AppBar } from '../components/AppBar'
-import { PageHeader } from '../components/PageHeader'
-import { Notice } from '../components/Notice'
+import { formatNumber } from '@/registry/naf/lib/format'
+import { Badge } from '@/registry/naf/ui/badge'
+import { Button } from '@/registry/naf/ui/button'
+import { Card } from '@/registry/naf/ui/card'
+import { Checkbox } from '@/registry/naf/ui/checkbox'
+import { confirmDialog } from '@/registry/naf/ui/dialogs'
+import { Field, FieldHint, FieldMessage, Label } from '@/registry/naf/ui/field'
+import { Input } from '@/registry/naf/ui/input'
+import { PageHeader } from '@/registry/naf/ui/page-header'
+import { Radio, RadioGroup } from '@/registry/naf/ui/radio-group'
+import { Select } from '@/registry/naf/ui/select'
+import { Spinner } from '@/registry/naf/ui/spinner'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/registry/naf/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/registry/naf/ui/tabs'
+import { EmptyState } from '../components/EmptyState'
+import { Layout, useNotify, useShellState } from '../components/Layout'
+import { Failed, Loading, Note, Section, Status } from '../components/ui'
 import { errorMessage } from '../lib/api'
 import { Link, navigate } from '../lib/router'
-import { useDocumentTitle } from '../lib/use-document-title'
 import { t } from '../strings'
 import { stationApi, type FirstSyncReference, type Inspection, type LinkDetail, type LinkRequest, type LinkSummary, type NamesResponse, type Preview, type StationAlert } from './api'
 import { s } from './strings'
@@ -33,118 +67,85 @@ function useLoad<T>(fetcher: (signal: AbortSignal) => Promise<T>, deps: unknown[
   return [state, () => setAttempt((n) => n + 1)]
 }
 
-function Page({
-  user,
-  title,
-  screen,
-  back,
-  subtitle,
-  actions,
-  children,
-}: {
-  user: CurrentUser | null
-  title: string
-  screen: string
-  back?: { href: string; label: string }
-  subtitle?: ReactNode
-  actions?: ReactNode
-  children: ReactNode
-}) {
-  useDocumentTitle(title)
+/** A plain-click SPA link styled as a registry Button. */
+function LinkButton({ href, children, variant, size }: { href: string; children: ReactNode; variant?: 'default' | 'outline' | 'ghost'; size?: 'sm' | 'md' }) {
   return (
-    <>
-      <a className="skip-link" href="#main">
-        {t.skipToContent}
-      </a>
-      <AppBar user={user} />
-      <main id="main" className="page" data-screen={screen}>
-        <PageHeader title={title} back={back} subtitle={subtitle} actions={actions} />
-        {children}
-      </main>
-    </>
+    <Button asChild variant={variant} size={size}>
+      <Link href={href}>{children}</Link>
+    </Button>
   )
 }
 
-function Loading({ text }: { text: string }) {
-  return (
-    <div className="panel panel--plain" role="status">
-      <LoaderCircle className="panel__icon spin" aria-hidden="true" />
-      <p>{text}</p>
-    </div>
+/** «تعمل» / «متوقفة مؤقتاً» (naf-icons.md «حالة المزامنة»). */
+function SyncState({ paused }: { paused: boolean }) {
+  return paused ? (
+    <Status icon={CirclePause} variant="warning">
+      {s.links.paused}
+    </Status>
+  ) : (
+    <Status icon={CirclePlay} variant="success">
+      {s.links.active}
+    </Status>
   )
 }
 
-function Failed({ message, retry }: { message: string; retry: () => void }) {
-  return (
-    <Notice
-      tone="danger"
-      actions={
-        <button type="button" className="button button--small" onClick={retry}>
-          {t.common.retry}
-        </button>
-      }
-    >
-      <p>{message}</p>
-    </Notice>
+/** «لا مشكلات» / «مشكلات: ‹N›». */
+function ProblemsState({ count }: { count: number }) {
+  return count === 0 ? (
+    <Status icon={CircleCheck} variant="success">
+      {s.links.noProblems}
+    </Status>
+  ) : (
+    <Status icon={TriangleAlert} variant="warning">
+      {s.links.problems(formatNumber(count))}
+    </Status>
   )
 }
 
-// --- الروابط ----------------------------------------------------------------------
+// --- الملفات المربوطة -----------------------------------------------------------------
 
 export function LinksScreen({ user }: { user: CurrentUser | null }) {
   const [load, retry] = useLoad((signal) => stationApi.links(signal), [])
   const isAdmin = user?.role === 'admin'
   const links = load.kind === 'ready' ? load.data.links : []
+  const add = isAdmin ? (
+    <LinkButton href="/links/new">
+      <Plus aria-hidden="true" />
+      {s.links.add}
+    </LinkButton>
+  ) : null
   return (
-    <Page
-      user={user}
-      title={s.links.title}
-      screen="station-links"
-      subtitle={s.links.lead}
-      actions={
-        isAdmin ? (
-          <Link href="/links/new" className="button button--primary">
-            <Plus className="icon" aria-hidden="true" />
-            {s.links.add}
-          </Link>
-        ) : null
-      }
-    >
-      <div className="stack">
-        <SetupWarning />
-        {load.kind === 'loading' ? <Loading text={s.links.loading} /> : null}
-        {load.kind === 'error' ? <Failed message={load.message} retry={retry} /> : null}
-        {load.kind === 'ready' && links.length === 0 ? (
-          <section className="panel">
-            <ArrowLeftRight className="panel__icon" aria-hidden="true" />
-            <p>{s.links.empty}</p>
-          </section>
-        ) : null}
-        {load.kind === 'ready' ? (
-          <div className="station-cards">
-            {links.map((l) => (
-              <LinkCard key={l.id} link={l} />
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </Page>
+    <Layout section="links" screen="station-links">
+      <PageHeader title={s.links.title} description={s.links.lead} actions={add} />
+      <SetupWarning />
+      {load.kind === 'loading' ? <Loading text={s.links.loading} /> : null}
+      {load.kind === 'error' ? <Failed message={load.message} retry={retry} /> : null}
+      {load.kind === 'ready' && links.length === 0 ? (
+        <EmptyState icon={Link2} body={s.links.empty}>
+          {add}
+        </EmptyState>
+      ) : null}
+      {load.kind === 'ready' && links.length > 0 ? (
+        <div className="grid gap-4 @workspace-grid:grid-cols-2">
+          {links.map((l) => (
+            <LinkCard key={l.id} link={l} />
+          ))}
+        </div>
+      ) : null}
+    </Layout>
   )
 }
 
-/** On the links page: a link cannot sync without the sync account and the Google key; says where to fix it. */
+/** On the linked files: a link cannot sync without the sync account and the Google key; says where to fix it. */
 function SetupWarning() {
   const [load] = useLoad((signal) => stationApi.status(signal), [])
   if (load.kind !== 'ready') return null
   const { basecamp, google } = load.data
   if (basecamp?.status === 'active' && google !== null) return null
   return (
-    <Notice tone="warning">
-      <p>
-        <strong>{s.setup.incomplete}</strong>{' '}
-        <Link href="/settings">{s.setup.open}</Link>
-      </p>
-    </Notice>
+    <Note tone="warning" actions={<LinkButton href="/settings" size="sm" variant="outline">{s.setup.open}</LinkButton>}>
+      {s.setup.incomplete}
+    </Note>
   )
 }
 
@@ -156,79 +157,114 @@ export function SetupCard({ isAdmin }: { isAdmin: boolean }) {
   const bcOk = basecamp?.status === 'active'
   const next = typeof window === 'undefined' ? '/settings' : window.location.pathname
   const connect = `/auth/basecamp/start?${new URLSearchParams({ service: '1', next }).toString()}`
-  const item = (ok: boolean, title: string, text: string, action?: ReactNode) => (
-    <li className="station-setup__item">
-      {ok ? <CircleCheck className="icon station-setup__ok" aria-label={s.setup.ready} /> : <TriangleAlert className="icon station-setup__missing" aria-label={s.setup.missing} />}
-      <div className="stack-tight">
-        <strong>{title}</strong>
-        <span className="muted small">{text}</span>
-        {action}
+  const configured = (ok: boolean) =>
+    ok ? (
+      <Status icon={ShieldCheck} variant="success">
+        {s.setup.configured}
+      </Status>
+    ) : (
+      <Status icon={ShieldAlert} variant="destructive">
+        {s.setup.notConfigured}
+      </Status>
+    )
+  const bcStatus = bcOk ? (
+    <Status icon={Link2} variant="success">
+      {s.setup.connected}
+    </Status>
+  ) : basecamp ? (
+    <Status icon={KeyRound} variant="warning">
+      {s.setup.expired}
+    </Status>
+  ) : (
+    <Status icon={Link2Off} variant="default">
+      {s.setup.notConnected}
+    </Status>
+  )
+  const item = (status: ReactNode, title: string, text: string, action?: ReactNode) => (
+    <li className="flex flex-col gap-2 border-b border-border py-4 last:border-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="font-semibold text-foreground">{title}</strong>
+        {status}
       </div>
+      <p className="text-sm text-muted-foreground">{text}</p>
+      {action}
     </li>
   )
   return (
-    <section className="card stack station-setup" data-testid="station-setup">
-      <h2>{s.setup.title}</h2>
-      <p className="muted small">{s.setup.lead}</p>
-      <ul className="station-setup__list">
+    <Section title={s.setup.title} description={s.setup.lead} testId="station-setup">
+      <ul className="flex flex-col">
         {item(
-          bcOk,
+          bcStatus,
           s.setup.basecamp,
           bcOk ? s.setup.basecampOk(basecamp?.name ?? null) : basecamp ? s.setup.basecampExpired : s.setup.basecampMissing,
           isAdmin ? (
-            <a className="button button--small" href={connect} title={s.setup.basecampHint}>
-              {bcOk ? s.setup.basecampReconnect : s.setup.basecampConnect}
-            </a>
+            <div>
+              <Button asChild size="sm" variant="outline">
+                <a href={connect} title={s.setup.basecampHint}>
+                  {bcOk ? s.setup.basecampReconnect : s.setup.basecampConnect}
+                </a>
+              </Button>
+            </div>
           ) : null,
         )}
-        {item(google !== null, s.setup.google, google ? s.setup.googleOk(google) : s.setup.googleMissing)}
-        {item(email, s.setup.email, email ? s.setup.emailOk : s.setup.emailMissing)}
-        {item(true, s.setup.schedule, s.setup.scheduleText)}
+        {item(configured(google !== null), s.setup.google, google ? s.setup.googleOk(google) : s.setup.keyMissing)}
+        {item(configured(email), s.setup.email, email ? s.setup.emailOk : s.setup.keyMissing)}
+        {item(null, s.setup.schedule, s.setup.scheduleText)}
       </ul>
-    </section>
+    </Section>
   )
 }
 
 function LinkCard({ link }: { link: LinkSummary }) {
-  const tone = link.state === 'paused' ? 'neutral' : link.problems > 0 ? 'warning' : 'success'
   return (
-    <Link href={`/links/${encodeURIComponent(link.id)}`} className="card station-card" data-testid="link-card">
-      <div className="station-card__head">
-        <span className={`station-card__icon station-card__icon--${tone}`}>
-          <FileSpreadsheet className="icon" aria-hidden="true" />
-        </span>
-        <div className="station-card__titles">
-          <h2>
-            <bdi>{link.title}</bdi>
-          </h2>
-          <span className="muted small">{s.links.tabs(link.tabs)}</span>
+    <Card asChild>
+      <Link href={`/links/${encodeURIComponent(link.id)}`} className="flex flex-col gap-4 p-6 transition-colors hover:bg-accent" data-testid="link-card">
+        <div className="flex items-start gap-3">
+          <Sheet size={24} className="shrink-0 text-primary" aria-hidden="true" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 className="truncate text-lg font-semibold text-foreground">
+              <bdi>{link.title}</bdi>
+            </h2>
+            <span className="text-sm text-muted-foreground">{s.links.tabs(link.tabs)}</span>
+          </div>
+          <ChevronLeft size={20} className="shrink-0 text-muted-foreground" aria-hidden="true" />
         </div>
-        <ChevronLeft className="icon station-card__go" aria-hidden="true" />
-      </div>
-      <div className="station-card__foot">
-        <span className={`badge badge--${link.state === 'paused' ? 'neutral' : 'success'}`}>{link.state === 'paused' ? s.links.paused : s.links.active}</span>
-        <span className={link.problems > 0 ? 'badge badge--warning' : 'badge badge--neutral'}>{s.links.problems(link.problems)}</span>
-      </div>
-    </Link>
+        <div className="flex flex-wrap gap-2">
+          <SyncState paused={link.state === 'paused'} />
+          <ProblemsState count={link.problems} />
+        </div>
+      </Link>
+    </Card>
   )
 }
 
-// --- ربط جديد -----------------------------------------------------------------------
+// --- ربط ملف -----------------------------------------------------------------------
 
 export function NewLinkScreen({ user }: { user: CurrentUser | null }) {
   if (user && user.role !== 'admin') {
     return (
-      <Page user={user} title={s.wizard.title} screen="station-new" back={{ href: '/', label: s.links.title }} subtitle={s.wizard.lead}>
-        <Notice tone="warning">
-          <p>{t.adminOnly.body}</p>
-        </Notice>
-      </Page>
+      <Layout section="links" screen="station-new">
+        <PageHeader title={s.wizard.title} description={s.wizard.lead} />
+        <Note tone="warning">{t.errors.forbidden}</Note>
+      </Layout>
     )
   }
-  return <NewLinkWizard user={user} />
+  return <NewLinkWizard />
 }
 
-function NewLinkWizard({ user }: { user: CurrentUser | null }) {
+function StepTitle({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground tabular-nums">
+        <bdi>{formatNumber(n)}</bdi>
+      </span>
+      <span>{children}</span>
+    </span>
+  )
+}
+
+function NewLinkWizard() {
+  const { reloadLinks } = useShellState()
   const [source, setSource] = useState('')
   const [rolesTab, setRolesTab] = useState('المسميات')
   const [inspection, setInspection] = useState<Load<Inspection> | null>(null)
@@ -266,7 +302,7 @@ function NewLinkWizard({ user }: { user: CurrentUser | null }) {
   // The preview stands for exactly these choices; any change asks for a new one.
   const requestKey = JSON.stringify(request())
   const previewed = preview?.kind === 'ready' && preview.for === requestKey
-  const usesExisting = tabs.some((t) => Boolean(listOf[t]))
+  const usesExisting = tabs.some((x) => Boolean(listOf[x]))
 
   const showPreview = async () => {
     if (tabs.length === 0) return setSubmit({ kind: 'error', message: s.wizard.needTabs })
@@ -307,6 +343,7 @@ function NewLinkWizard({ user }: { user: CurrentUser | null }) {
     setSubmit({ kind: 'saving' })
     try {
       const { id } = await stationApi.createLink(request())
+      reloadLinks()
       navigate(`/links/${encodeURIComponent(id)}`)
     } catch (error) {
       setSubmit({ kind: 'error', message: errorMessage(error) })
@@ -315,71 +352,65 @@ function NewLinkWizard({ user }: { user: CurrentUser | null }) {
 
   const ready = inspection?.kind === 'ready' ? inspection.data : null
   return (
-    <Page user={user} title={s.wizard.title} screen="station-new" back={{ href: '/', label: s.links.title }} subtitle={s.wizard.lead}>
-      <div className="stack">
-      <section className="card stack">
-        <h2>1. {s.wizard.step1}</h2>
-        <div className="field">
-          <label htmlFor="source">{s.wizard.step1}</label>
-          <input id="source" dir="ltr" value={source} onChange={(e) => changeInput(setSource, e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" />
-          <p className="field-hint">{s.wizard.sourceHint}</p>
-        </div>
-        <div className="field">
-          <label htmlFor="roles-tab">{s.wizard.rolesTab}</label>
-          <input id="roles-tab" value={rolesTab} onChange={(e) => changeInput(setRolesTab, e.target.value)} />
-          <p className="field-hint">{s.wizard.rolesTabHint}</p>
-        </div>
-        <div className="card__actions">
-          <button type="button" className="button" onClick={() => void inspect()} disabled={source.trim() === '' || inspection?.kind === 'loading'}>
-            {inspection?.kind === 'loading' ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <RefreshCw className="icon" aria-hidden="true" />}
+    <Layout section="links" screen="station-new" width="narrow">
+      <PageHeader title={s.wizard.title} description={s.wizard.lead} />
+      <Section title={<StepTitle n={1}>{s.wizard.step1}</StepTitle>}>
+        <Field>
+          <Label htmlFor="source">{s.wizard.step1}</Label>
+          <Input id="source" dir="ltr" value={source} onChange={(e) => changeInput(setSource, e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" />
+          <FieldHint>{s.wizard.sourceHint}</FieldHint>
+        </Field>
+        <Field>
+          <Label htmlFor="roles-tab">{s.wizard.rolesTab}</Label>
+          <Input id="roles-tab" value={rolesTab} onChange={(e) => changeInput(setRolesTab, e.target.value)} />
+          <FieldHint>{s.wizard.rolesTabHint}</FieldHint>
+        </Field>
+        <div>
+          <Button variant="outline" onClick={() => void inspect()} disabled={source.trim() === '' || inspection?.kind === 'loading'}>
+            {inspection?.kind === 'loading' ? <Spinner /> : null}
             {inspection?.kind === 'loading' ? s.wizard.inspecting : s.wizard.inspect}
-          </button>
+          </Button>
         </div>
-        {inspection?.kind === 'error' ? (
-          <Notice tone="danger">
-            <p>{inspection.message}</p>
-          </Notice>
-        ) : null}
-      </section>
+        {inspection?.kind === 'error' ? <Note tone="destructive">{inspection.message}</Note> : null}
+      </Section>
 
       {ready ? (
         <>
-          <section className="card stack">
-            <h2>
-              2. {s.wizard.step2} — <bdi>{ready.title}</bdi>
-            </h2>
-            <p className="muted">{s.wizard.step2Hint}</p>
-            {!ready.hasRolesTab ? (
-              <Notice tone="warning">
-                <p>{s.wizard.noRolesTab(rolesTab)}</p>
-              </Notice>
-            ) : null}
-            <ul className="station-tabs">
+          <Section
+            title={
+              <StepTitle n={2}>
+                {s.wizard.step2} — <bdi>{ready.title}</bdi>
+              </StepTitle>
+            }
+            description={s.wizard.step2Hint}
+          >
+            {!ready.hasRolesTab ? <Note tone="warning">{s.wizard.noRolesTab(rolesTab)}</Note> : null}
+            <ul className="flex flex-col gap-3">
               {ready.tabs.map((tab) => (
-                <li key={tab.sheetId}>
+                <li key={tab.sheetId} className="flex flex-col gap-2">
                   {tab.linkable ? (
-                    <label className="station-tab">
-                      <input
-                        type="checkbox"
+                    <label className="flex items-start gap-3">
+                      <Checkbox
+                        className="mt-1"
                         checked={tabs.includes(tab.sheetId)}
                         onChange={(e) => setTabs((cur) => (e.target.checked ? [...cur, tab.sheetId] : cur.filter((x) => x !== tab.sheetId)))}
                       />
-                      <span>
-                        <strong>
+                      <span className="flex flex-col gap-1">
+                        <strong className="font-semibold text-foreground">
                           <bdi>{tab.title}</bdi>
-                        </strong>{' '}
-                        <span className="muted small">{s.wizard.counts(tab.todos ?? 0, tab.subtasks ?? 0)}</span>
+                        </strong>
+                        <span className="text-sm text-muted-foreground">{s.wizard.counts(tab.todos ?? 0, tab.subtasks ?? 0)}</span>
                       </span>
                     </label>
                   ) : (
-                    <p className="muted small">
+                    <p className="text-sm text-muted-foreground">
                       <bdi>{tab.title}</bdi> — {s.wizard.notLinkable} {tab.reason}
                     </p>
                   )}
                   {tab.linkable && tab.held && tab.held.length > 0 ? (
-                    <details className="small">
-                      <summary>{s.wizard.held(tab.held.length)}</summary>
-                      <ul>
+                    <details className="ps-7 text-sm">
+                      <summary className="cursor-pointer text-warning-strong">{s.wizard.held(tab.held.length)}</summary>
+                      <ul className="mt-2 flex list-disc flex-col gap-1 ps-4 text-muted-foreground">
                         {tab.held.map((h, i) => (
                           <li key={i}>{h}</li>
                         ))}
@@ -389,175 +420,144 @@ function NewLinkWizard({ user }: { user: CurrentUser | null }) {
                 </li>
               ))}
             </ul>
-          </section>
-          <section className="card stack">
-            <h2>3. {s.wizard.step3}</h2>
+          </Section>
+
+          <Section title={<StepTitle n={3}>{s.wizard.step3}</StepTitle>}>
             {projects.kind === 'loading' ? <Loading text={s.wizard.loadingProjects} /> : null}
-            {projects.kind === 'error' ? (
-              <Notice tone="danger">
-                <p>{projects.message}</p>
-              </Notice>
-            ) : null}
+            {projects.kind === 'error' ? <Note tone="destructive">{projects.message}</Note> : null}
             {projects.kind === 'ready' ? (
-              <div className="field">
-                <label htmlFor="project">{s.wizard.chooseProject}</label>
-                <select id="project" className="select" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <Field>
+                <Label htmlFor="project">{s.wizard.chooseProject}</Label>
+                <Select id="project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
                   <option value="">{s.wizard.chooseProject}</option>
                   {projects.data.projects.map((p) => (
                     <option key={p.id} value={String(p.id)} disabled={p.todosetId === null}>
                       {p.name} {p.todosetId === null ? s.wizard.todosOff : ''}
                     </option>
                   ))}
-                </select>
-              </div>
+                </Select>
+              </Field>
             ) : null}
-          </section>
+          </Section>
 
-          <section className="card stack">
-            <h2>4. {s.wizard.step4}</h2>
+          <Section title={<StepTitle n={4}>{s.wizard.step4}</StepTitle>}>
             {lists?.kind === 'loading' ? <Loading text={s.wizard.loadingLists} /> : null}
-            {lists?.kind === 'error' ? (
-              <Notice tone="danger">
-                <p>{lists.message}</p>
-              </Notice>
-            ) : null}
+            {lists?.kind === 'error' ? <Note tone="destructive">{lists.message}</Note> : null}
             {lists?.kind === 'ready'
               ? ready.tabs
                   .filter((tab) => tabs.includes(tab.sheetId))
                   .map((tab) => (
-                    <div className="field" key={tab.sheetId}>
-                      <label htmlFor={`list-${tab.sheetId}`}>{s.wizard.listFor(tab.title)}</label>
-                      <select
-                        id={`list-${tab.sheetId}`}
-                        className="select"
-                        value={listOf[tab.sheetId] ?? ''}
-                        onChange={(e) => setListOf((cur) => ({ ...cur, [tab.sheetId]: e.target.value }))}
-                      >
+                    <Field key={tab.sheetId}>
+                      <Label htmlFor={`list-${tab.sheetId}`}>{s.wizard.listFor(tab.title)}</Label>
+                      <Select id={`list-${tab.sheetId}`} value={listOf[tab.sheetId] ?? ''} onChange={(e) => setListOf((cur) => ({ ...cur, [tab.sheetId]: e.target.value }))}>
                         <option value="">{s.wizard.newList}</option>
                         {lists.data.map((l) => (
                           <option key={l.id} value={String(l.id)} disabled={l.linked}>
                             {l.name} {l.linked ? s.wizard.listLinked : ''}
                           </option>
                         ))}
-                      </select>
-                    </div>
+                      </Select>
+                    </Field>
                   ))
               : null}
             {usesExisting ? (
-              <fieldset className="stack-tight station-reference">
-                <legend>
-                  <strong>{s.wizard.referenceTitle}</strong>
-                </legend>
-                <p className="muted small">{s.wizard.referenceHint}</p>
-                {(['merge', 'file', 'basecamp'] as const).map((r) => (
-                  <label key={r} className="station-tab">
-                    <input type="radio" name="reference" value={r} checked={reference === r} onChange={() => setReference(r)} />
-                    <span>
-                      <strong>{s.wizard.references[r].label}</strong> <span className="muted small">{s.wizard.references[r].hint}</span>
-                    </span>
-                  </label>
-                ))}
+              <fieldset className="flex flex-col gap-3">
+                <legend className="mb-1 font-semibold text-foreground">{s.wizard.referenceTitle}</legend>
+                <p className="text-sm text-muted-foreground">{s.wizard.referenceHint}</p>
+                <RadioGroup aria-label={s.wizard.referenceTitle}>
+                  {(['merge', 'file', 'basecamp'] as const).map((r) => (
+                    <label key={r} className="flex items-start gap-3">
+                      <Radio className="mt-1" name="reference" value={r} checked={reference === r} onChange={() => setReference(r)} />
+                      <span className="flex flex-col gap-1">
+                        <strong className="font-semibold text-foreground">{s.wizard.references[r].label}</strong>
+                        <span className="text-sm text-muted-foreground">{s.wizard.references[r].hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </RadioGroup>
               </fieldset>
             ) : null}
-            <Notice tone="info">
-              <p>{s.wizard.firstSync}</p>
-            </Notice>
-            <div className="card__actions">
-              <button type="button" className="button" onClick={() => void showPreview()} disabled={preview?.kind === 'loading' || !projectId || tabs.length === 0}>
-                {preview?.kind === 'loading' ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <RefreshCw className="icon" aria-hidden="true" />}
+            <Note tone="info">{s.wizard.firstSync}</Note>
+            <div>
+              <Button variant="outline" onClick={() => void showPreview()} disabled={preview?.kind === 'loading' || !projectId || tabs.length === 0}>
+                {preview?.kind === 'loading' ? <Spinner /> : null}
                 {preview?.kind === 'loading' ? s.wizard.previewing : s.wizard.preview}
-              </button>
+              </Button>
             </div>
-            {preview?.kind === 'error' ? (
-              <Notice tone="danger">
-                <p>{preview.message}</p>
-              </Notice>
-            ) : null}
+            {preview?.kind === 'error' ? <Note tone="destructive">{preview.message}</Note> : null}
             {preview?.kind === 'ready' ? (
               <>
-                {!previewed ? (
-                  <Notice tone="warning">
-                    <p>{s.wizard.previewStale}</p>
-                  </Notice>
-                ) : null}
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        {(['tab', 'matched', 'changed', 'toBasecamp', 'toSheet', 'ignored', 'held'] as const).map((k) => (
-                          <th key={k} scope="col">
-                            {s.wizard.previewColumns[k]}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {preview.data.tabs.map((t) =>
-                        t.ok ? (
-                          <tr key={t.sheetId}>
-                            <td>
-                              <bdi>{t.title}</bdi>
-                            </td>
-                            <td>{t.matched}</td>
-                            <td>{t.changed}</td>
-                            <td>{t.toBasecamp}</td>
-                            <td>{t.toSheet}</td>
-                            <td>{t.ignored}</td>
-                            <td>{t.held}</td>
-                          </tr>
-                        ) : (
-                          <tr key={t.sheetId}>
-                            <td>
-                              <bdi>{t.title}</bdi>
-                            </td>
-                            <td colSpan={6} className="muted">
-                              {t.reason}
-                            </td>
-                          </tr>
-                        ),
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                {!previewed ? <Note tone="warning">{s.wizard.previewStale}</Note> : null}
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {(['tab', 'matched', 'changed', 'toBasecamp', 'toSheet', 'ignored', 'held'] as const).map((k) => (
+                        <TableHead key={k} scope="col">
+                          {s.wizard.previewColumns[k]}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {preview.data.tabs.map((x) =>
+                      x.ok ? (
+                        <TableRow key={x.sheetId}>
+                          <TableCell>
+                            <bdi>{x.title}</bdi>
+                          </TableCell>
+                          {[x.matched, x.changed, x.toBasecamp, x.toSheet, x.ignored, x.held].map((n, i) => (
+                            <TableCell key={i}>
+                              <bdi>{formatNumber(n)}</bdi>
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ) : (
+                        <TableRow key={x.sheetId}>
+                          <TableCell>
+                            <bdi>{x.title}</bdi>
+                          </TableCell>
+                          <TableCell colSpan={6} className="text-muted-foreground">
+                            {x.reason}
+                          </TableCell>
+                        </TableRow>
+                      ),
+                    )}
+                  </TableBody>
+                </Table>
               </>
             ) : null}
-            {submit.kind === 'error' ? (
-              <p className="field-error" role="alert">
-                {submit.message}
-              </p>
-            ) : null}
-            <div className="card__actions">
-              <button type="button" className="button button--primary" onClick={() => void create()} disabled={submit.kind === 'saving' || !previewed}>
-                {submit.kind === 'saving' ? <LoaderCircle className="icon spin" aria-hidden="true" /> : <ArrowLeftRight className="icon" aria-hidden="true" />}
+            {submit.kind === 'error' ? <FieldMessage tone="error">{submit.message}</FieldMessage> : null}
+            <div>
+              <Button onClick={() => void create()} disabled={submit.kind === 'saving' || !previewed}>
+                {submit.kind === 'saving' ? <Spinner /> : null}
                 {submit.kind === 'saving' ? s.wizard.creating : s.wizard.create}
-              </button>
+              </Button>
             </div>
-          </section>
+          </Section>
         </>
       ) : null}
-      </div>
-    </Page>
+    </Layout>
   )
 }
 
-// --- ربط واحد -------------------------------------------------------------------------
+// --- ملف مربوط -------------------------------------------------------------------------
+
+type Act = (fn: () => Promise<unknown>, done?: string) => Promise<void>
 
 export function LinkScreen({ user, id }: { user: CurrentUser | null; id: string }) {
   const [load, reload] = useLoad((signal) => stationApi.link(id, signal), [id])
-  const [flash, setFlash] = useState<{ tone: 'info' | 'danger'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const notify = useNotify()
   const isAdmin = user?.role === 'admin'
-  const title = load.kind === 'ready' ? load.data.link.title : s.link.loading
 
-  const act = async (fn: () => Promise<unknown>, done?: string) => {
+  const act: Act = async (fn, done) => {
     setBusy(true)
-    setFlash(null)
     try {
       await fn()
-      if (done) setFlash({ tone: 'info', text: done })
+      if (done) notify(done, 'success')
       reload()
     } catch (error) {
-      setFlash({ tone: 'danger', text: errorMessage(error) })
+      notify(errorMessage(error), 'error')
     } finally {
       setBusy(false)
     }
@@ -565,79 +565,68 @@ export function LinkScreen({ user, id }: { user: CurrentUser | null; id: string 
 
   const detail = load.kind === 'ready' ? load.data : null
   return (
-    <Page
-      user={user}
-      title={title}
-      screen="station-link"
-      back={{ href: '/', label: s.links.title }}
-      subtitle={
-        detail ? (
-          <>
-            <span className={`badge badge--${detail.link.state === 'paused' ? 'neutral' : 'success'}`}>{detail.link.state === 'paused' ? s.links.paused : s.links.active}</span>{' '}
-            {s.links.lastSync} {s.ago(detail.link.last_sync_at)}
-          </>
-        ) : undefined
-      }
-      actions={detail ? <LinkActions link={detail.link} projectUrl={detail.projectUrl} isAdmin={isAdmin} busy={busy} act={act} /> : undefined}
-    >
+    <Layout section="links" linkId={id} screen="station-link">
+      {detail ? (
+        <PageHeader
+          title={<bdi>{detail.link.title}</bdi>}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              <SyncState paused={detail.link.state === 'paused'} />
+              <span>{s.links.lastSync(detail.link.last_sync_at)}</span>
+            </span>
+          }
+          actions={<LinkActions link={detail.link} projectUrl={detail.projectUrl} isAdmin={isAdmin} busy={busy} act={act} />}
+        />
+      ) : null}
       {load.kind === 'loading' ? <Loading text={s.link.loading} /> : null}
       {load.kind === 'error' ? <Failed message={load.message} retry={reload} /> : null}
-      {flash ? (
-        <Notice tone={flash.tone}>
-          <p>{flash.text}</p>
-        </Notice>
-      ) : null}
       {detail ? <LinkBody detail={detail} isAdmin={isAdmin} busy={busy} act={act} /> : null}
-    </Page>
+    </Layout>
   )
 }
 
-function LinkActions({
-  link,
-  projectUrl,
-  isAdmin,
-  busy,
-  act,
-}: {
-  link: LinkDetail['link']
-  projectUrl: string | null
-  isAdmin: boolean
-  busy: boolean
-  act: (fn: () => Promise<unknown>, done?: string) => Promise<void>
-}) {
+function LinkActions({ link, projectUrl, isAdmin, busy, act }: { link: LinkDetail['link']; projectUrl: string | null; isAdmin: boolean; busy: boolean; act: Act }) {
+  const { reloadLinks } = useShellState()
+  const unlink = async () => {
+    const ok = await confirmDialog({ title: s.link.unlink, description: s.link.unlinkBody, confirmLabel: s.link.unlink, destructive: true })
+    if (!ok) return
+    await act(() =>
+      stationApi.deleteLink(link.id).then(() => {
+        reloadLinks()
+        navigate('/')
+      }),
+    )
+  }
   return (
     <>
-      <a className="button button--ghost" href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(link.spreadsheet_id)}/edit`} target="_blank" rel="noreferrer">
-        <ExternalLink className="icon" aria-hidden="true" />
-        {s.link.file}
-      </a>
-      {projectUrl ? (
-        <a className="button button--ghost" href={projectUrl} target="_blank" rel="noreferrer">
-          <ExternalLink className="icon" aria-hidden="true" />
-          {s.link.project}
+      <Button asChild variant="ghost">
+        <a href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(link.spreadsheet_id)}/edit`} target="_blank" rel="noreferrer" aria-label={s.link.fileLabel} title={s.link.fileLabel}>
+          <ExternalLink aria-hidden="true" />
+          {s.link.go}
         </a>
+      </Button>
+      {projectUrl ? (
+        <Button asChild variant="ghost">
+          <a href={projectUrl} target="_blank" rel="noreferrer" aria-label={s.link.projectLabel} title={s.link.projectLabel}>
+            <ExternalLink aria-hidden="true" />
+            {s.link.go}
+          </a>
+        </Button>
       ) : null}
       {isAdmin ? (
         <>
-          <button type="button" className="button button--primary" disabled={busy} onClick={() => void act(() => stationApi.syncNow(link.id), s.link.syncQueued)}>
-            <RefreshCw className="icon" aria-hidden="true" />
+          <Button disabled={busy} onClick={() => void act(() => stationApi.syncNow(link.id), s.link.syncQueued)}>
+            <RefreshCw aria-hidden="true" />
             {s.link.syncNow}
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={() => void act(() => stationApi.updateLink(link.id, { state: link.state === 'paused' ? 'active' : 'paused' }))}>
-            {link.state === 'paused' ? <Play className="icon" aria-hidden="true" /> : <Pause className="icon" aria-hidden="true" />}
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => void act(() => stationApi.updateLink(link.id, { state: link.state === 'paused' ? 'active' : 'paused' }))}>
+            {link.state === 'paused' ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
             {link.state === 'paused' ? s.link.resume : s.link.pause}
-          </button>
-          <button
-            type="button"
-            className="button button--danger"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(s.link.unlinkConfirm)) void act(() => stationApi.deleteLink(link.id).then(() => navigate('/')))
-            }}
-          >
-            <Unlink className="icon" aria-hidden="true" />
+          </Button>
+          <Button variant="destructive" disabled={busy} onClick={() => void unlink()}>
+            <Unlink aria-hidden="true" />
             {s.link.unlink}
-          </button>
+          </Button>
         </>
       ) : null}
     </>
@@ -670,179 +659,157 @@ function conflictOf(detailJson: string | null): ConflictDetail | null {
   }
 }
 
-function LinkBody({ detail, isAdmin, busy, act }: { detail: LinkDetail; isAdmin: boolean; busy: boolean; act: (fn: () => Promise<unknown>, done?: string) => Promise<void> }) {
+/** A tab's label with its count in a badge (naf-terms.md «بطاقة الملف المربوط»). */
+function CountedLabel({ label, count }: { label: string; count: number }) {
+  return (
+    <>
+      {label}
+      {count > 0 ? (
+        <Badge variant="default">
+          <bdi>{formatNumber(count)}</bdi>
+        </Badge>
+      ) : null}
+    </>
+  )
+}
+
+function LinkBody({ detail, isAdmin, busy, act }: { detail: LinkDetail; isAdmin: boolean; busy: boolean; act: Act }) {
   const { link, tabs, problems, log, deleted } = detail
   const [view, setView] = useState<LinkTab>(problems.length > 0 ? 'problems' : 'tabs')
-  const views: { id: LinkTab; label: string }[] = [
-    { id: 'problems', label: s.link.problemsTab(problems.length) },
-    { id: 'tabs', label: s.link.tabs },
-    { id: 'history', label: s.link.history },
-    { id: 'deleted', label: s.link.deletedTab(deleted.filter((d) => !d.restoredAt).length) },
-  ]
   return (
-    <div className="stack">
-      <div className="station-views" role="tablist" aria-label={link.title}>
-        {views.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            role="tab"
-            id={`view-${v.id}`}
-            aria-selected={view === v.id}
-            aria-controls={`panel-${v.id}`}
-            className={view === v.id ? 'station-views__tab station-views__tab--active' : 'station-views__tab'}
-            onClick={() => setView(v.id)}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+    <Tabs value={view} onValueChange={(v) => setView(v as LinkTab)}>
+      <TabsList aria-label={link.title}>
+        <TabsTrigger value="problems">
+          <CountedLabel label={s.link.problemsTab} count={problems.length} />
+        </TabsTrigger>
+        <TabsTrigger value="tabs">{s.link.tabs}</TabsTrigger>
+        <TabsTrigger value="history">{s.link.history}</TabsTrigger>
+        <TabsTrigger value="deleted">
+          <CountedLabel label={s.link.deletedTab} count={deleted.filter((d) => !d.restoredAt).length} />
+        </TabsTrigger>
+      </TabsList>
 
-      {view === 'problems' ? (
-        <section className="stack" role="tabpanel" id="panel-problems" aria-labelledby="view-problems" data-testid="link-problems">
-          {problems.length === 0 ? (
-            <div className="card">
-              <p className="muted">{s.link.noProblems}</p>
-            </div>
-          ) : (
-            problemGroups(problems).map((g) => (
-              <section key={g.tab} className="card stack">
-                <h2>
-                  <bdi>{g.tab}</bdi> <span className="muted small">({s.link.problemsCount(g.items.length)})</span>
-                </h2>
-                <ul className="station-problems">
-                  {g.items.map((p) => (
-                    <ProblemItem key={p.key} problem={p} />
-                  ))}
-                </ul>
-              </section>
-            ))
-          )}
-        </section>
-      ) : null}
+      <TabsContent value="problems" className="flex flex-col gap-4" data-testid="link-problems">
+        {problems.length === 0 ? (
+          <EmptyState icon={CircleCheck} body={s.links.noProblems} />
+        ) : (
+          problemGroups(problems).map((g) => (
+            <Section
+              key={g.tab}
+              title={
+                <span className="flex flex-wrap items-center gap-2">
+                  <bdi>{g.tab}</bdi>
+                  <ProblemsState count={g.items.length} />
+                </span>
+              }
+            >
+              <ul className="flex flex-col">
+                {g.items.map((p) => (
+                  <ProblemItem key={p.key} problem={p} />
+                ))}
+              </ul>
+            </Section>
+          ))
+        )}
+      </TabsContent>
 
-      {view === 'tabs' ? (
-        <section className="card stack" role="tabpanel" id="panel-tabs" aria-labelledby="view-tabs">
-          <ul>
+      <TabsContent value="tabs">
+        <Section>
+          <ul className="flex flex-col gap-2">
             {tabs.map((tab) => (
-              <li key={tab.google_sheet_id}>
-                <bdi>{tab.title}</bdi>
-                {tab.bc_todolist_id === null ? <span className="muted small"> — {s.link.noList}</span> : null}
+              <li key={tab.google_sheet_id} className="flex flex-wrap items-center gap-2">
+                <Sheet size={16} className="text-muted-foreground" aria-hidden="true" />
+                <bdi className="font-medium text-foreground">{tab.title}</bdi>
+                {tab.bc_todolist_id === null ? <span className="text-sm text-muted-foreground">— {s.link.noList}</span> : null}
               </li>
             ))}
           </ul>
           {isAdmin ? <RolesTabEditor id={link.id} value={link.roles_tab} act={act} busy={busy} /> : null}
-        </section>
-      ) : null}
+        </Section>
+      </TabsContent>
 
-      {view === 'history' ? (
-        <section className="card stack" role="tabpanel" id="panel-history" aria-labelledby="view-history">
-          {log.length === 0 ? <p className="muted">{s.link.noHistory}</p> : null}
-          <div className="table-wrap">
-            <table className="data-table">
-              <tbody>
+      <TabsContent value="history">
+        <Section>
+          {log.length === 0 ? <p className="text-muted-foreground">{s.link.noHistory}</p> : null}
+          {log.length > 0 ? (
+            <Table>
+              <TableBody>
                 {log.map((l) => (
-                  <tr key={l.id}>
-                    <td>
-                      <bdi dir="ltr">{s.date(l.at)}</bdi>
-                    </td>
-                    <td>{l.direction === 'to_sheet' ? s.link.toSheet : s.link.toBasecamp}</td>
-                    <td>
+                  <TableRow key={l.id}>
+                    <TableCell className="whitespace-nowrap">
+                      <bdi>{s.date(l.at)}</bdi>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{l.direction === 'to_sheet' ? s.link.toSheet : s.link.toBasecamp}</TableCell>
+                    <TableCell>
                       {s.link.actions[l.action] ?? l.action}
                       {l.action === 'conflict' ? <ConflictLine linkId={link.id} logId={l.id} conflict={conflictOf(l.detail_json)} isAdmin={isAdmin} busy={busy} act={act} /> : null}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-      {view === 'deleted' ? <DeletedPanel linkId={link.id} deleted={deleted} isAdmin={isAdmin} busy={busy} act={act} /> : null}
-    </div>
+              </TableBody>
+            </Table>
+          ) : null}
+        </Section>
+      </TabsContent>
+
+      <TabsContent value="deleted">
+        <DeletedPanel linkId={link.id} deleted={deleted} isAdmin={isAdmin} busy={busy} act={act} />
+      </TabsContent>
+    </Tabs>
   )
 }
 
-function ConflictLine({
-  linkId,
-  logId,
-  conflict,
-  isAdmin,
-  busy,
-  act,
-}: {
-  linkId: string
-  logId: number
-  conflict: ConflictDetail | null
-  isAdmin: boolean
-  busy: boolean
-  act: (fn: () => Promise<unknown>, done?: string) => Promise<void>
-}) {
+function ConflictLine({ linkId, logId, conflict, isAdmin, busy, act }: { linkId: string; logId: number; conflict: ConflictDetail | null; isAdmin: boolean; busy: boolean; act: Act }) {
   if (!conflict) return null
   const field = s.link.conflictField[conflict.field]
   return (
-    <div className="row-actions small">
-      <span className="muted">{field ? s.link.conflictLost(field, lostValue(conflict)) : null}</span>
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">{field ? s.link.conflictLost(field, lostValue(conflict)) : null}</span>
       {conflict.restoredAt ? (
-        <span className="badge badge--neutral">{s.link.valueRestored}</span>
+        <Badge variant="default">{s.link.valueRestored}</Badge>
       ) : isAdmin && field ? (
-        <button type="button" className="button button--small button--ghost" disabled={busy} onClick={() => void act(() => stationApi.restoreConflict(linkId, logId), s.link.restoreValueDone)}>
-          <RotateCcw className="icon" aria-hidden="true" />
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => stationApi.restoreConflict(linkId, logId), s.link.restoreValueDone)}>
+          <Undo2 aria-hidden="true" />
           {s.link.restoreValue}
-        </button>
+        </Button>
       ) : null}
     </div>
   )
 }
 
-function DeletedPanel({
-  linkId,
-  deleted,
-  isAdmin,
-  busy,
-  act,
-}: {
-  linkId: string
-  deleted: LinkDetail['deleted']
-  isAdmin: boolean
-  busy: boolean
-  act: (fn: () => Promise<unknown>, done?: string) => Promise<void>
-}) {
+function DeletedPanel({ linkId, deleted, isAdmin, busy, act }: { linkId: string; deleted: LinkDetail['deleted']; isAdmin: boolean; busy: boolean; act: Act }) {
   return (
-    <section className="card stack" role="tabpanel" id="panel-deleted" aria-labelledby="view-deleted">
-      <p className="muted small">{s.link.deletedLead}</p>
-      {deleted.length === 0 ? <p className="muted">{s.link.noDeleted}</p> : null}
+    <Section description={s.link.deletedLead}>
+      {deleted.length === 0 ? <p className="text-muted-foreground">{s.link.noDeleted}</p> : null}
       {deleted.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data-table">
-            <tbody>
-              {deleted.map((d) => (
-                <tr key={d.id}>
-                  <td>
-                    <strong>
-                      <bdi>{d.title}</bdi>
-                    </strong>
-                  </td>
-                  <td className="muted small">
-                    {s.link.deletedAt} <bdi dir="ltr">{s.date(d.deletedAt)}</bdi>
-                  </td>
-                  <td>
-                    {d.restoredAt ? (
-                      <span className="badge badge--neutral">{s.link.restored}</span>
-                    ) : isAdmin ? (
-                      <button type="button" className="button button--small" disabled={busy} onClick={() => void act(() => stationApi.restoreDeleted(linkId, d.id), s.link.restoreDone)}>
-                        <RotateCcw className="icon" aria-hidden="true" />
-                        {s.link.restore}
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableBody>
+            {deleted.map((d) => (
+              <TableRow key={d.id}>
+                <TableCell>
+                  <strong className="font-semibold">
+                    <bdi>{d.title}</bdi>
+                  </strong>
+                </TableCell>
+                <TableCell className="text-sm text-muted-foreground">
+                  {s.link.deletedAt} <bdi>{s.date(d.deletedAt)}</bdi>
+                </TableCell>
+                <TableCell>
+                  {d.restoredAt ? (
+                    <Badge variant="default">{s.link.restored}</Badge>
+                  ) : isAdmin ? (
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(() => stationApi.restoreDeleted(linkId, d.id), s.link.restoreDone)}>
+                      <Undo2 aria-hidden="true" />
+                      {s.link.restore}
+                    </Button>
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       ) : null}
-    </section>
+    </Section>
   )
 }
 
@@ -864,27 +831,29 @@ function ProblemItem({ problem }: { problem: Problem }) {
   const a = problem.alert
   const rowNumbers = a.kind === 'rows_held' || a.kind === 'name_unmapped' ? a.rowNumbers : undefined
   return (
-    <li className="station-problem">
-      <p className="station-problem__title">{problemTitle(a)}</p>
-      <p>{problemDetail(a)}</p>
+    <li className="flex flex-col gap-2 border-b border-border py-4 first:pt-0 last:border-0 last:pb-0">
+      <p className="font-semibold text-foreground">{problemTitle(a)}</p>
+      <p className="text-foreground">{problemDetail(a)}</p>
       {rowNumbers && rowNumbers.length > 0 ? (
-        <p className="station-problem__rows small">
-          <span className="muted">{rowNumbers.length === 1 ? s.link.row : s.link.rows}</span>
+        <p className="flex flex-wrap items-center gap-1 text-sm">
+          <span className="text-muted-foreground">{rowNumbers.length === 1 ? s.link.row : s.link.rows}</span>
           {rowNumbers.map((n) => (
-            <span key={n} className="badge badge--neutral num">
-              {n}
-            </span>
+            <Badge key={n} variant="outline" className="tabular-nums">
+              <bdi>{formatNumber(n)}</bdi>
+            </Badge>
           ))}
         </p>
       ) : null}
-      <p className="muted small">
-        {s.link.since} <bdi dir="ltr">{s.date(problem.firstSeen)}</bdi>
+      <p className="text-sm text-muted-foreground">
+        {s.link.since(problem.firstSeen)}
         {problem.emailedAt ? ` · ${s.link.emailed}` : ''}
       </p>
       {a.kind === 'name_unmapped' ? (
-        <Link className="button button--small" href={`/names?name=${encodeURIComponent(a.name)}`}>
-          {s.alert.linkName}
-        </Link>
+        <div>
+          <LinkButton href={`/names?name=${encodeURIComponent(a.name)}`} size="sm" variant="outline">
+            {s.alert.linkName}
+          </LinkButton>
+        </div>
       ) : null}
     </li>
   )
@@ -920,16 +889,18 @@ function problemDetail(a: StationAlert): string {
   }
 }
 
-function RolesTabEditor({ id, value, act, busy }: { id: string; value: string; act: (fn: () => Promise<unknown>, done?: string) => Promise<void>; busy: boolean }) {
+function RolesTabEditor({ id, value, act, busy }: { id: string; value: string; act: Act; busy: boolean }) {
   const [tab, setTab] = useState(value)
   return (
-    <div className="field field--inline">
-      <label htmlFor="roles-tab-edit">{s.link.rolesTab}</label>
-      <input id="roles-tab-edit" value={tab} onChange={(e) => setTab(e.target.value)} />
-      <button type="button" className="button button--small" disabled={busy || tab.trim() === '' || tab === value} onClick={() => void act(() => stationApi.updateLink(id, { rolesTab: tab.trim() }), s.link.saved)}>
-        {s.link.save}
-      </button>
-    </div>
+    <Field className="border-t border-border pt-4">
+      <Label htmlFor="roles-tab-edit">{s.link.rolesTab}</Label>
+      <div className="flex flex-wrap gap-2">
+        <Input id="roles-tab-edit" className="max-w-80" value={tab} onChange={(e) => setTab(e.target.value)} />
+        <Button variant="outline" disabled={busy || tab.trim() === '' || tab === value} onClick={() => void act(() => stationApi.updateLink(id, { rolesTab: tab.trim() }), s.link.saved)}>
+          {s.link.save}
+        </Button>
+      </div>
+    </Field>
   )
 }
 
@@ -939,11 +910,12 @@ export function NamesScreen({ user, focusName, suggest }: { user: CurrentUser | 
   const [load, reload] = useLoad((signal) => stationApi.names(signal), [])
   const isAdmin = user?.role === 'admin'
   return (
-    <Page user={user} title={s.names.title} screen="station-names" subtitle={s.names.lead}>
+    <Layout section="names" screen="station-names">
+      <PageHeader title={s.names.title} description={s.names.lead} />
       {load.kind === 'loading' ? <Loading text={s.names.loading} /> : null}
       {load.kind === 'error' ? <Failed message={load.message} retry={reload} /> : null}
       {load.kind === 'ready' ? <NamesBody data={load.data} isAdmin={isAdmin} reload={reload} focusName={focusName} suggest={suggest} /> : null}
-    </Page>
+    </Layout>
   )
 }
 
@@ -955,73 +927,78 @@ function NamesBody({ data, isAdmin, reload, focusName, suggest }: { data: NamesR
   // A name opened from an email that is not (or no longer) in the open list.
   const extra = focusName && !unmapped.has(focusName) && !data.names.some((n) => n.name === focusName) ? [focusName] : []
   return (
-    <div className="stack">
-      <section className="card stack" data-testid="names-unmapped">
-        <h2>{s.names.unmapped}</h2>
-        {unmapped.size + extra.length === 0 ? <p className="muted">{s.names.noUnmapped}</p> : null}
-        {[...unmapped.values()].map((u) => (
-          <NameRow
-            key={u.name}
-            name={u.name}
-            hint={s.names.where(u)}
-            suggestion={u.suggestion ? s.names.suggestion(u.suggestion.personName, u.suggestion.previousName) : undefined}
-            initial={u.name === focusName && suggest ? String(suggest) : u.suggestion ? String(u.suggestion.bcPersonId) : ''}
-            people={people}
-            isAdmin={isAdmin}
-            focus={u.name === focusName}
-            onSaved={reload}
-          />
-        ))}
-        {extra.map((name) => (
-          <NameRow key={name} name={name} initial={suggest ? String(suggest) : ''} people={people} isAdmin={isAdmin} focus onSaved={reload} />
-        ))}
-      </section>
-      <section className="card stack">
-        <h2>{s.names.mapped}</h2>
-        {data.names.length === 0 ? <p className="muted">{s.names.noMapped}</p> : null}
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">{s.names.name}</th>
-                <th scope="col">{s.names.person}</th>
-                <th scope="col">{s.names.source}</th>
-                {isAdmin ? <th scope="col"><span className="sr-only">{s.names.remove}</span></th> : null}
-              </tr>
-            </thead>
-            <tbody>
+    <>
+      <Section title={s.names.unmapped} testId="names-unmapped">
+        {unmapped.size + extra.length === 0 ? <p className="text-muted-foreground">{s.names.noUnmapped}</p> : null}
+        <div className="flex flex-col">
+          {[...unmapped.values()].map((u) => (
+            <NameRow
+              key={u.name}
+              name={u.name}
+              hint={s.names.where(u)}
+              suggestion={u.suggestion ? s.names.suggestion(u.suggestion.personName, u.suggestion.previousName) : undefined}
+              initial={u.name === focusName && suggest ? String(suggest) : u.suggestion ? String(u.suggestion.bcPersonId) : ''}
+              people={people}
+              isAdmin={isAdmin}
+              focus={u.name === focusName}
+              onSaved={reload}
+            />
+          ))}
+          {extra.map((name) => (
+            <NameRow key={name} name={name} initial={suggest ? String(suggest) : ''} people={people} isAdmin={isAdmin} focus onSaved={reload} />
+          ))}
+        </div>
+      </Section>
+      <Section title={s.names.mapped}>
+        {data.names.length === 0 ? <p className="text-muted-foreground">{s.names.noMapped}</p> : null}
+        {data.names.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">{s.names.name}</TableHead>
+                <TableHead scope="col">{s.names.person}</TableHead>
+                <TableHead scope="col">{s.names.source}</TableHead>
+                {isAdmin ? (
+                  <TableHead scope="col">
+                    <span className="sr-only">{s.names.remove}</span>
+                  </TableHead>
+                ) : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {data.names.map((n) => (
-                <tr key={n.name}>
-                  <td>
-                    <strong>
+                <TableRow key={n.name}>
+                  <TableCell>
+                    <strong className="font-semibold">
                       <bdi>{n.name}</bdi>
                     </strong>
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     <bdi>{personName.get(n.bc_person_id) ?? n.bc_person_id}</bdi>
-                  </td>
-                  <td>
-                    <span className="badge badge--neutral">{n.source === 'auto' ? s.names.auto : s.names.manual}</span>
-                  </td>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="default">{n.source === 'auto' ? s.names.auto : s.names.manual}</Badge>
+                  </TableCell>
                   {isAdmin ? (
-                    <td>
+                    <TableCell>
                       <UnmapButton name={n.name} onDone={reload} />
-                    </td>
+                    </TableCell>
                   ) : null}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+            </TableBody>
+          </Table>
+        ) : null}
+      </Section>
+    </>
   )
 }
 
 function UnmapButton({ name, onDone }: { name: string; onDone: () => void }) {
   const [status, setStatus] = useState<{ kind: 'idle' | 'removing' } | { kind: 'error'; message: string }>({ kind: 'idle' })
   const remove = async () => {
-    if (!window.confirm(s.names.removeConfirm(name))) return
+    const ok = await confirmDialog({ title: s.names.remove, description: s.names.removeBody(name), confirmLabel: s.names.remove, destructive: true })
+    if (!ok) return
     setStatus({ kind: 'removing' })
     try {
       await stationApi.deleteName(name)
@@ -1031,16 +1008,12 @@ function UnmapButton({ name, onDone }: { name: string; onDone: () => void }) {
     }
   }
   return (
-    <div className="row-actions">
-      <button type="button" className="button button--small button--ghost" data-name={name} disabled={status.kind === 'removing'} onClick={() => void remove()}>
-        <Trash2 className="icon" aria-hidden="true" />
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="ghost" data-name={name} disabled={status.kind === 'removing'} onClick={() => void remove()}>
+        {status.kind === 'removing' ? <Spinner /> : <Unlink aria-hidden="true" />}
         {status.kind === 'removing' ? s.names.removing : s.names.remove}
-      </button>
-      {status.kind === 'error' ? (
-        <span className="field-error" role="alert">
-          {status.message}
-        </span>
-      ) : null}
+      </Button>
+      {status.kind === 'error' ? <FieldMessage tone="error">{status.message}</FieldMessage> : null}
     </div>
   )
 }
@@ -1081,40 +1054,33 @@ function NameRow({
     }
   }
   return (
-    <div className={focus ? 'station-name station-name--focus' : 'station-name'} data-name={name}>
-      <div className="stack-tight">
-        <strong>
+    <div className={focus ? '-mx-3 flex flex-col gap-3 rounded-md bg-accent px-3 py-4 text-accent-foreground' : 'flex flex-col gap-3 border-b border-border py-4 last:border-0'} data-name={name}>
+      <div className="flex flex-col gap-1">
+        <strong className="font-semibold">
           <bdi>{name}</bdi>
         </strong>
-        {hint ? <span className="muted small">{hint}</span> : null}
-        {suggestion ? <span className="small">{suggestion}</span> : null}
+        {hint ? <span className="text-sm text-muted-foreground">{hint}</span> : null}
+        {suggestion ? <span className="text-sm">{suggestion}</span> : null}
       </div>
       {isAdmin ? (
-        <div className="row-actions">
+        <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={id} className="sr-only">
             {s.names.choose}
           </label>
-          <select id={id} className="select" value={value} onChange={(e) => setValue(e.target.value)} disabled={status.kind === 'saving'}>
+          <Select id={id} wrapperClassName="max-w-80" value={value} onChange={(e) => setValue(e.target.value)} disabled={status.kind === 'saving'}>
             <option value="">{s.names.choose}</option>
             {people.map((p) => (
               <option key={p.id} value={String(p.id)}>
                 {p.name}
               </option>
             ))}
-          </select>
-          <button type="button" className="button button--small button--primary" disabled={value === '' || status.kind === 'saving'} onClick={() => void save()}>
-            {status.kind === 'saving' ? s.names.saving : s.names.save}
-          </button>
-          {status.kind === 'saved' ? (
-            <span className="muted small" role="status">
-              {s.names.saved}
-            </span>
-          ) : null}
-          {status.kind === 'error' ? (
-            <span className="field-error" role="alert">
-              {status.message}
-            </span>
-          ) : null}
+          </Select>
+          <Button disabled={value === '' || status.kind === 'saving'} onClick={() => void save()}>
+            {status.kind === 'saving' ? <Spinner /> : null}
+            {s.names.save}
+          </Button>
+          {status.kind === 'saved' ? <FieldMessage tone="success">{s.names.saved}</FieldMessage> : null}
+          {status.kind === 'error' ? <FieldMessage tone="error">{status.message}</FieldMessage> : null}
         </div>
       ) : null}
     </div>

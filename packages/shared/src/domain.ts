@@ -16,7 +16,11 @@ export type IsoDateTime = string
 /** Stable identity of a task row, kept in the hidden `__uid` column (§6.1). */
 export type TaskUid = string
 
-export type PlatformRole = 'admin' | 'editor' | 'viewer'
+/**
+ * The platform's two roles (naf-terms.md «أوراق العمل»: «مسؤول» and «مستخدم (اطّلاع)»).
+ * The former «editor» could only read; migrations/0018 turned it into «viewer».
+ */
+export type PlatformRole = 'admin' | 'viewer'
 
 /** 0 = to-do (main row), 1 = subtask. Basecamp 5 allows exactly one level of subtasks (§8). */
 export type TaskLevel = 0 | 1

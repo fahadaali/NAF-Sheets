@@ -49,9 +49,9 @@ describe('dueForEmail', () => {
 describe('composeAlertEmail', () => {
   it('writes one RTL Arabic email with a confirm button for the suggested person', () => {
     const email = composeAlertEmail([renamed], { origin: ORIGIN })
-    expect(email.subject).toBe('NAF Sheets — اسم غير مربوط: «عمر العمار»')
+    expect(email.subject).toBe('ناف — أوراق العمل: اسم غير مربوط: «عمر العمار»')
     expect(email.html).toContain('dir="rtl"')
-    expect(email.html).toContain('14 صفاً')
+    expect(email.html).toContain('\u206814\u2069 صفّاً')
     expect(email.html).toContain('هل هو عمر أبو عمار؟ تأكيد')
     expect(email.html).toContain(`${ORIGIN}/names?name=${encodeURIComponent('عمر العمار')}&amp;suggest=52761043`)
     expect(email.text).toContain(`${ORIGIN}/names?name=${encodeURIComponent('عمر العمار')}&suggest=52761043`)
@@ -59,7 +59,7 @@ describe('composeAlertEmail', () => {
 
   it('counts several problems in the subject and escapes sheet text', () => {
     const email = composeAlertEmail([{ ...renamed, name: '<b>x</b>', suggestion: undefined }, unshared], { origin: ORIGIN })
-    expect(email.subject).toBe('NAF Sheets — 2 مشكلات أوقفت المزامنة')
+    expect(email.subject).toBe('ناف — أوراق العمل: مشكلات أوقفت المزامنة: \u20682\u2069')
     expect(email.html).not.toContain('<b>x</b>')
     expect(email.html).toContain('&lt;b&gt;x&lt;/b&gt;')
   })
@@ -81,7 +81,7 @@ describe('resendRequest', () => {
     expect(req.headers.get('Authorization')).toBe('Bearer test-key')
     expect(req.headers.get('Idempotency-Key')).toBe('k1')
     const body = (await req.json()) as { from: string; to: string[] }
-    expect(body.from).toBe('NAF Sheets <sheets@naflaw.sa>')
+    expect(body.from).toBe('ناف — أوراق العمل <sheets@naflaw.sa>')
     expect(body.to).toEqual(['admin@example.com'])
   })
 })

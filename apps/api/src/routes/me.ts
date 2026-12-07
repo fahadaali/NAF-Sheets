@@ -18,7 +18,9 @@ export function meRoutes(): Hono<AppEnv> {
     // member has none in naf-id.
     const member = await getMemberIdentity(c.env.DB, caller.id)
     if (!member) throw new ApiFailure(401, 'unauthorized')
-    return c.json<MeResponse>({ user: { id: caller.id, name: member.display_name, email: member.email, role: caller.role, picture: c.get('claims')?.picture ?? null } })
+    const claim = c.get('claims')?.picture
+    const picture = typeof claim === 'string' && claim ? claim : null
+    return c.json<MeResponse>({ user: { id: caller.id, name: member.display_name, email: member.email, role: caller.role, picture } })
   })
 
   return routes

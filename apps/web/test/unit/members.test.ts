@@ -39,17 +39,17 @@ describe('members API client', () => {
   it('GET /api/admin/members and PUT /api/admin/members/:userId with the body as given', async () => {
     const calls: Call[] = []
     await createApiClient({ fetch: fakeFetch(200, { members: [] }, calls) }).listMembers()
-    const res = await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'editor'), changed: true, nafIdReport: 'sent' }, calls) }).updateMember('u/1', {
-      role: 'editor',
+    const res = await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'admin'), changed: true, nafIdReport: 'sent' }, calls) }).updateMember('u/1', {
+      role: 'admin',
     })
-    await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'editor', false), changed: true, nafIdReport: 'failed' }, calls) }).updateMember('u-2', { active: false })
+    await createApiClient({ fetch: fakeFetch(200, { member: member('u', 'viewer', false), changed: true, nafIdReport: 'failed' }, calls) }).updateMember('u-2', { active: false })
     expect(res.nafIdReport).toBe('sent')
     expect(calls.map((c) => [c.init.method, c.url])).toEqual([
       ['GET', '/api/admin/members'],
       ['PUT', '/api/admin/members/u%2F1'],
       ['PUT', '/api/admin/members/u-2'],
     ])
-    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ role: 'editor' })
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ role: 'admin' })
     expect(JSON.parse(String(calls[2]?.init.body))).toEqual({ active: false })
   })
 
@@ -69,7 +69,7 @@ describe('memberLock', () => {
   it('locks the last active admin, and only them', () => {
     const only = member('a', 'admin')
     const suspendedAdmin = member('b', 'admin', false)
-    const list = [only, suspendedAdmin, member('c', 'editor')]
+    const list = [only, suspendedAdmin, member('c', 'viewer')]
     expect(memberLock(only, 'me', list)).toBe('last_admin')
     expect(memberLock(suspendedAdmin, 'me', list)).toBeNull()
     expect(memberLock(list[2]!, 'me', list)).toBeNull()
@@ -78,18 +78,19 @@ describe('memberLock', () => {
 })
 
 describe('lastSeenDay', () => {
-  it('is YYYY-MM-DD with Latin digits, or null', () => {
-    expect(lastSeenDay('2026-11-10T22:30:00Z', 'Asia/Riyadh')).toBe('2026-11-11')
-    expect(lastSeenDay('2026-11-10T22:30:00Z', 'UTC')).toBe('2026-11-10')
+  it('is the day in Asia/Riyadh from naf-format, Latin digits, or null', () => {
+    expect(lastSeenDay('2026-11-10T22:30:00Z')).toBe('2026/11/11')
+    expect(lastSeenDay('2026-11-10T20:30:00Z')).toBe('2026/11/10')
     expect(lastSeenDay(null)).toBeNull()
     expect(lastSeenDay('not a date')).toBeNull()
   })
 })
 
 describe('strings', () => {
-  it('names the three platform roles and both states', () => {
-    expect(t.members.roles).toEqual({ admin: 'مسؤول', editor: 'محرّر', viewer: 'مشاهد' })
-    expect(t.members.status).toEqual({ active: 'نشط', suspended: 'موقوف' })
-    expect(t.members.savedRole(t.members.roles.editor)).toBe('تم تغيير الدور إلى «محرّر»')
+  it('names the roles and both states as naf-terms.md «أوراق العمل» registers them', () => {
+    expect(t.members.roles.admin).toBe('مسؤول')
+    expect(t.members.roles.viewer).toBe('مستخدم (اطّلاع)')
+    expect(t.members.status).toEqual({ active: 'نشط', suspended: 'معطّل' })
+    expect(t.members.savedRole('مستخدم (اطّلاع)')).toBe('تم تغيير الصلاحية إلى «مستخدم (اطّلاع)»')
   })
 })

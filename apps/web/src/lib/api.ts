@@ -1,4 +1,4 @@
-// REST client of the platform's own endpoints (sign-in, members, appearance).
+// REST client of the platform's own endpoints (sign-in, members, the shell).
 // The station has its own client (src/station/api.ts) on the same rules.
 // Every failure becomes an `ApiRequestError` whose message is Arabic: the
 // API's own `message` when it sent one, otherwise a fallback that says what
@@ -8,9 +8,10 @@
 // `onUnauthorized` with the login URL; the app sends the browser there.
 
 import type {
-  AppearancePalette,
-  AppearanceResponse,
   MeResponse,
+  ShellResponse,
+  ThemeChoice,
+  ThemeResponse,
   PlatformMembersResponse,
   UpdatePlatformMemberRequest,
   UpdatePlatformMemberResponse,
@@ -133,10 +134,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     /** Changes a member's role and/or active state (admin; not oneself, never the last active admin). */
     updateMember: (userId: string, body: UpdatePlatformMemberRequest) =>
       request<UpdatePlatformMemberResponse>('PUT', `/api/admin/members/${encodeURIComponent(userId)}`, body),
-    /** GET /api/appearance — the palette overrides («المظهر»). */
-    getAppearance: (signal?: AbortSignal) => request<AppearanceResponse>('GET', '/api/appearance', undefined, signal),
-    /** PUT /api/admin/appearance (admins). */
-    putAppearance: (palette: AppearancePalette) => request<AppearanceResponse>('PUT', '/api/admin/appearance', { palette }),
+    /** GET /api/shell — the rail's platforms and the reader's appearance, from naf-id through this platform's server. */
+    shell: (signal?: AbortSignal) => request<ShellResponse>('GET', '/api/shell', undefined, signal),
+    /** PUT /api/shell/theme — the reader's mode, written to the account in naf-id. */
+    setTheme: (theme: ThemeChoice) => request<ThemeResponse>('PUT', '/api/shell/theme', { theme }),
   }
 }
 

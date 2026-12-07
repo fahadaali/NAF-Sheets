@@ -3,9 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>شيت ناف</title>
+    <!-- The one literal background in the shell (CLAUDE.md §1): mirrors --background of naf-theme.css (naf-ui v2.41.0, naf-pwa.md). -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e4e6e9" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1114" />
+    <title>ناف — أوراق العمل</title>
     <link rel="icon" type="image/png" href="/brand/naf-icon-192.png" />
     <link rel="apple-touch-icon" href="/brand/naf-icon-192.png" />
+    <!-- APPEARANCE_BOOT_SCRIPT copied verbatim from naf-ui v2.41.0 (lib/appearance.ts, docs/naf-appearance.md):
+         applies the last appearance kept in this browser before the account's arrives. Re-copy when the pin rises. -->
+    <script>try{var t=localStorage.getItem("naf-theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}try{var a=JSON.parse(localStorage.getItem("naf-appearance")||"null");if(a){var r=document.documentElement;if(a.glass)r.dataset.glass=a.glass;if(a.backdrop)r.dataset.backdrop=a.backdrop;if(a.motion===false)r.dataset.backdropMotion="off"}}catch(e){}</script>
   </head>
   <body>
     <div id="root"></div>

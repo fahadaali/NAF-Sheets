@@ -58,7 +58,7 @@ describe('GET /api/admin/members', () => {
   it('lists every member with role, state, dates and Basecamp match', async () => {
     const { app } = appWithReports()
     const admin = await seedMember('admin')
-    const auto = await seedMember('editor')
+    const auto = await seedMember('viewer')
     const manual = await seedMember('viewer')
     const declined = await seedMember('viewer')
     const none = await seedMember('viewer', { active: false })
@@ -73,7 +73,7 @@ describe('GET /api/admin/members', () => {
     expect(byId.get(auto.id)).toMatchObject({
       name: auto.name,
       email: auto.email,
-      role: 'editor',
+      role: 'viewer',
       active: true,
       lastSeenAt: new Date(1793000000 * 1000).toISOString(),
     })
@@ -84,9 +84,9 @@ describe('GET /api/admin/members', () => {
     expect(members.slice(firstInactive).every((m) => !m.active)).toBe(true)
   })
 
-  it('refuses editors and viewers with 403', async () => {
+  it('refuses viewers with 403', async () => {
     const { app } = appWithReports()
-    for (const role of ['editor', 'viewer'] as const) {
+    for (const role of ['viewer'] as const) {
       const member = await seedMember(role)
       await expectApiError(await call(app, 'GET', '/api/admin/members', { user: member }), 403, 'forbidden')
     }
@@ -94,10 +94,10 @@ describe('GET /api/admin/members', () => {
 })
 
 describe('PUT /api/admin/members/:userId', () => {
-  it('refuses editors and viewers with 403 and changes nothing', async () => {
+  it('refuses viewers with 403 and changes nothing', async () => {
     const { app, reports } = appWithReports()
     const target = await seedMember('viewer')
-    for (const role of ['editor', 'viewer'] as const) {
+    for (const role of ['viewer'] as const) {
       const member = await seedMember(role)
       await expectApiError(await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: member, body: { role: 'admin' } }), 403, 'forbidden')
       // Not even on themselves.
@@ -113,29 +113,29 @@ describe('PUT /api/admin/members/:userId', () => {
     const admin = await seedMember('admin')
     const target = await seedMember('viewer')
 
-    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'editor' } })
+    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'admin' } })
     expect(res.status).toBe(200)
     const body = await json<UpdatePlatformMemberResponse>(res)
-    expect(body).toMatchObject({ changed: true, nafIdReport: 'sent', member: { userId: target.id, role: 'editor', active: true } })
-    expect(reports).toEqual([{ email: target.email, role: 'editor' }])
+    expect(body).toMatchObject({ changed: true, nafIdReport: 'sent', member: { userId: target.id, role: 'admin', active: true } })
+    expect(reports).toEqual([{ email: target.email, role: 'admin' }])
 
     const audit = await memberAudit(target.id)
     expect(audit).toHaveLength(1)
     expect(audit[0]).toMatchObject({ actor_id: admin.id, entity_type: 'member', entity_id: target.id })
-    expect(JSON.parse(audit[0]!.details_json)).toEqual({ from: { role: 'viewer', active: true }, to: { role: 'editor', active: true } })
+    expect(JSON.parse(audit[0]!.details_json)).toEqual({ from: { role: 'viewer', active: true }, to: { role: 'admin', active: true } })
 
     // Next request: /api/me shows the new role.
-    expect(await json(await call(app, 'GET', '/api/me', { user: target }))).toMatchObject({ user: { role: 'editor' } })
+    expect(await json(await call(app, 'GET', '/api/me', { user: target }))).toMatchObject({ user: { role: 'admin' } })
   })
 
   it('suspends: the next request is refused; reactivating lets them back in; both reported to naf-id', async () => {
     const { app, reports } = appWithReports()
     const admin = await seedMember('admin')
-    const target = await seedMember('editor')
+    const target = await seedMember('viewer')
 
     const off = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { active: false } })
     expect(off.status).toBe(200)
-    expect(await json(off)).toMatchObject({ changed: true, nafIdReport: 'sent', member: { active: false, role: 'editor' } })
+    expect(await json(off)).toMatchObject({ changed: true, nafIdReport: 'sent', member: { active: false, role: 'viewer' } })
     await expectApiError(await call(app, 'GET', '/api/me', { user: target }), 403, 'access_denied')
 
     const on = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { active: true } })
@@ -148,8 +148,8 @@ describe('PUT /api/admin/members/:userId', () => {
     ])
     const audit = await memberAudit(target.id)
     expect(audit.map((a) => JSON.parse(a.details_json).to)).toEqual([
-      { role: 'editor', active: false },
-      { role: 'editor', active: true },
+      { role: 'viewer', active: false },
+      { role: 'viewer', active: true },
     ])
   })
 
@@ -157,16 +157,16 @@ describe('PUT /api/admin/members/:userId', () => {
     const { app, reports } = appWithReports()
     const admin = await seedMember('admin')
     const target = await seedMember('viewer')
-    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'editor', active: false } })
+    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'admin', active: false } })
     expect(res.status).toBe(200)
-    expect(reports).toEqual([{ email: target.email, role: 'editor', state: 'revoked', reason: REVOKE_REASON }])
+    expect(reports).toEqual([{ email: target.email, role: 'admin', state: 'revoked', reason: REVOKE_REASON }])
   })
 
   it('answers changed:false and reports nothing when nothing changes', async () => {
     const { app, reports } = appWithReports()
     const admin = await seedMember('admin')
-    const target = await seedMember('editor')
-    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'editor', active: true } })
+    const target = await seedMember('viewer')
+    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'viewer', active: true } })
     expect(res.status).toBe(200)
     expect(await json(res)).toMatchObject({ changed: false, nafIdReport: 'not_needed' })
     expect(reports).toEqual([])
@@ -178,11 +178,11 @@ describe('PUT /api/admin/members/:userId', () => {
     const admin = await seedMember('admin')
     const target = await seedMember('viewer')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'editor' } })
+    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'admin' } })
     expect(res.status).toBe(200)
-    expect(await json(res)).toMatchObject({ changed: true, nafIdReport: 'failed', member: { role: 'editor' } })
+    expect(await json(res)).toMatchObject({ changed: true, nafIdReport: 'failed', member: { role: 'admin' } })
     expect(reports).toHaveLength(1)
-    expect(await memberRow(target.id)).toEqual({ role: 'editor', is_active: 1 })
+    expect(await memberRow(target.id)).toEqual({ role: 'admin', is_active: 1 })
     expect(await memberAudit(target.id)).toHaveLength(1)
     // Logged by code only: no email.
     expect(warn).toHaveBeenCalledWith('members: naf-id access report failed (access_report_failed)')
@@ -195,7 +195,7 @@ describe('PUT /api/admin/members/:userId', () => {
     const admin = await seedMember('admin')
     const target = await seedMember('viewer')
     await env.DB.prepare('UPDATE members SET email = NULL WHERE user_id = ?1').bind(target.id).run()
-    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'editor' } })
+    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'admin' } })
     expect(await json(res)).toMatchObject({ changed: true, nafIdReport: 'skipped' })
     expect(reports).toEqual([])
   })
@@ -204,7 +204,7 @@ describe('PUT /api/admin/members/:userId', () => {
     const { app, reports } = appWithReports()
     const admin = await seedMember('admin')
     await seedMember('admin')
-    for (const body of [{ role: 'editor' }, { role: 'viewer' }, { active: false }]) {
+    for (const body of [{ role: 'viewer' }, { active: false }]) {
       await expectApiError(await call(app, 'PUT', `/api/admin/members/${admin.id}`, { user: admin, body }), 409, 'cannot_change_self')
     }
     expect(await memberRow(admin.id)).toEqual({ role: 'admin', is_active: 1 })
@@ -218,20 +218,20 @@ describe('PUT /api/admin/members/:userId', () => {
     const { app } = appWithReports()
     const a = await seedMember('admin')
     const b = await seedMember('admin')
-    const res = await call(app, 'PUT', `/api/admin/members/${b.id}`, { user: a, body: { role: 'editor' } })
+    const res = await call(app, 'PUT', `/api/admin/members/${b.id}`, { user: a, body: { role: 'viewer' } })
     expect(res.status).toBe(200)
-    expect(await memberRow(b.id)).toEqual({ role: 'editor', is_active: 1 })
+    expect(await memberRow(b.id)).toEqual({ role: 'viewer', is_active: 1 })
   })
 
   it('rejects invalid bodies and unknown members', async () => {
     const { app } = appWithReports()
     const admin = await seedMember('admin')
     const target = await seedMember('viewer')
-    for (const body of [{}, { role: 'owner' }, { active: 'no' }, { role: 'editor', extra: 1 }, [], 'x']) {
+    for (const body of [{}, { role: 'owner' }, { role: 'editor' }, { active: 'no' }, { role: 'admin', extra: 1 }, [], 'x']) {
       await expectApiError(await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body }), 400, 'invalid_request')
     }
     await expectApiError(await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, rawBody: '{', headers: { 'content-type': 'application/json' } }), 400, 'invalid_json')
-    await expectApiError(await call(app, 'PUT', '/api/admin/members/sub-nobody', { user: admin, body: { role: 'editor' } }), 404, 'not_found')
+    await expectApiError(await call(app, 'PUT', '/api/admin/members/sub-nobody', { user: admin, body: { role: 'admin' } }), 404, 'not_found')
   })
 
 })
@@ -253,7 +253,7 @@ describe('the last active admin', () => {
     const reports: Report[] = []
     const app = createApp({ auth: staleAdmin(stale.id), reportAccess: async (_e, change) => void reports.push(change) })
 
-    for (const body of [{ role: 'editor' }, { role: 'viewer' }, { active: false }]) {
+    for (const body of [{ role: 'viewer' }, { active: false }]) {
       await expectApiError(await call(app, 'PUT', `/api/admin/members/${target.id}`, { body }), 409, 'last_active_admin')
     }
     expect(await memberRow(target.id)).toEqual({ role: 'admin', is_active: 1 })
@@ -262,7 +262,7 @@ describe('the last active admin', () => {
 
     // Once another admin is active, the change goes through.
     await seedMember('admin')
-    expect((await call(app, 'PUT', `/api/admin/members/${target.id}`, { body: { role: 'editor' } })).status).toBe(200)
+    expect((await call(app, 'PUT', `/api/admin/members/${target.id}`, { body: { role: 'viewer' } })).status).toBe(200)
   })
 })
 
@@ -311,7 +311,7 @@ describe('the naf-id report through naf-auth (global fetch stubbed)', () => {
     const app = testApp()
     const admin = await seedMember('admin')
     const target = await seedMember('viewer')
-    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'editor' }, env: { ...env, AUTH_CLIENT_SECRET: undefined } })
+    const res = await call(app, 'PUT', `/api/admin/members/${target.id}`, { user: admin, body: { role: 'admin' }, env: { ...env, AUTH_CLIENT_SECRET: undefined } })
     expect(await json(res)).toMatchObject({ changed: true, nafIdReport: 'failed' })
     expect(fetchSpy).not.toHaveBeenCalled()
     vi.restoreAllMocks()

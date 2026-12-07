@@ -40,7 +40,7 @@ export interface PlatformMemberRouteOptions {
 }
 
 /** Shown in naf-id next to a suspension (naf-auth README «التبليغ العكسي»). */
-export const REVOKE_REASON = 'أُوقف من إعدادات المنصة'
+export const REVOKE_REASON = 'سُحب الوصول من إعدادات المنصة'
 
 interface MemberRow {
   user_id: string
@@ -53,7 +53,7 @@ interface MemberRow {
 }
 
 const MEMBER_COLUMNS = 'user_id, display_name, email, role, is_active, last_seen_at, created_at'
-const ROLES: ReadonlySet<string> = new Set(['admin', 'editor', 'viewer'])
+const ROLES: ReadonlySet<string> = new Set(['admin', 'viewer'])
 
 /** naf-auth writes epoch seconds (MEMBERS_TIME_FORMAT `epoch`, migrations/0001). */
 function isoFromEpoch(seconds: number | null): string | null {
@@ -62,7 +62,7 @@ function isoFromEpoch(seconds: number | null): string | null {
 }
 
 function roleOf(role: string): PlatformRole {
-  return role === 'admin' || role === 'editor' ? role : 'viewer'
+  return role === 'admin' ? 'admin' : 'viewer'
 }
 
 function toMember(row: MemberRow): PlatformMember {

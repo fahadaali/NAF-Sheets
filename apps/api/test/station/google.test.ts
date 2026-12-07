@@ -61,7 +61,9 @@ describe('service account key', () => {
   it('refuses a missing or wrong key with an Arabic message', () => {
     expect(() => parseServiceAccountKey(undefined)).toThrow(GoogleError)
     expect(() => parseServiceAccountKey('{"type":"authorized_user"}')).toThrow('key_invalid')
-    expect(googleErrorMessage('key_missing')).toContain('GOOGLE_SERVICE_ACCOUNT_KEY')
+    // naf-terms.md «نصوص الخادم»: no technical name in the reader's sentence.
+    expect(googleErrorMessage('key_missing')).toBe('المفتاح غير مضاف. أضفه في إعدادات الخادم.')
+    expect(googleErrorMessage('key_invalid')).not.toContain('GOOGLE_SERVICE_ACCOUNT_KEY')
     expect(googleErrorMessage('file_not_accessible', EMAIL)).toContain(EMAIL)
   })
 

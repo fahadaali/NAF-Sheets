@@ -74,9 +74,9 @@ describe('GET /auth/basecamp/start', () => {
     },
   )
 
-  it('refuses editors and viewers, with or without ?service=1, with an Arabic message (no personal links any more)', async () => {
+  it('refuses viewers, with or without ?service=1, with an Arabic message (no personal links any more)', async () => {
     const { app } = setup()
-    for (const role of ['editor', 'viewer'] as const) {
+    for (const role of ['viewer'] as const) {
       const member = await seedMember(role)
       for (const query of ['?service=1', '']) {
         const { res } = await startLink(app, ACCOUNT, member, query)
