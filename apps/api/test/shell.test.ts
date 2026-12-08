@@ -23,7 +23,7 @@ describe('GET /api/shell', () => {
   it('returns the rail and the appearance from naf-id, asked server to server with the platform secret', async () => {
     const hub = fakeHub({
       'GET /api/rail': () => Response.json({ platforms: [{ id: 'naf-sheets-test', name: 'أوراق العمل', href: 'https://app.naflaw.sa/go/naf-sheets-test', icon: 'sheet' }, { id: 'x', bad: true }] }),
-      'GET /api/appearance': () => Response.json({ theme: 'dark', glass: 'medium', backdrop: 'mint', motion: true }),
+      'GET /api/appearance': () => Response.json({ appearance: { theme: 'dark', glass: 'medium', backdrop: 'mint', motion: true } }),
     })
     const app = testApp({ hubFetch: hub.hubFetch })
     const member = await seedMember('viewer')
@@ -122,7 +122,7 @@ describe('GET /api/shell — the appearance claim (naf-auth v3.5.0)', () => {
   })
 
   it('gives the account as `appearance` and the token claim as `snapshot`', async () => {
-    const hub = fakeHub({ 'GET /api/appearance': () => Response.json({ theme: 'dark' }) })
+    const hub = fakeHub({ 'GET /api/appearance': () => Response.json({ appearance: { theme: 'dark' } }) })
     const member = await seedMember('viewer')
     const app = createApp({ auth: withClaims({ sub: member.id, appearance: { theme: 'light' } }), hubFetch: hub.hubFetch })
     expect(await json(await call(app, 'GET', '/api/shell', { user: member, env: withSecret }))).toMatchObject({

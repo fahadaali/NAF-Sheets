@@ -51,12 +51,31 @@ function isBackdrop(v: unknown): v is BackdropPalette {
   return v === "mint" || v === "sunset" || v === "violet" || v === "neutral"
 }
 
+const RECORD_KEYS = ["theme", "glass", "backdrop", "motion"] as const
+
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === "object" && !Array.isArray(v)
+}
+
+/**
+ * يعيد السجلّ نفسه من أيّ شكلٍ يصل: السجلّ مباشرةً (الحقل `appearance` في رمز
+ * الدخول)، أو في غلاف `{ appearance: {...} }` (ردّ `GET /api/appearance` في
+ * المركز). ردٌّ لا يحمل أيّ حقلٍ من الأربعة — `{ ok: false }` أو جسمٌ فارغ —
+ * ليس سجلّاً فيعيد null. كانت المنصات تمرّر الغلاف إلى parseAppearance فيقرأ
+ * كل حقلٍ غائباً ويعيد الافتراضي «يتبع النظام»: فيمحو كل قراءةٍ اختيار القارئ.
+ */
+function unwrapAppearance(value: unknown): Record<string, unknown> | null {
+  if (!isPlainRecord(value)) return null
+  if (RECORD_KEYS.some((k) => k in value)) return value
+  return isPlainRecord(value.appearance) ? unwrapAppearance(value.appearance) : null
+}
+
 /**
  * يقرأ الاختيار كما خزّنه الحساب أو المتصفّح. ما نقص أو لم يُعرف يأخذ
  * الافتراضي — قيمةٌ من إصدارٍ أحدث لا تكسر منصةً أقدم. آمنة في الخادم.
  */
 export function parseAppearance(value: unknown): AppearancePrefs {
-  const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>
+  const v = (unwrapAppearance(value) ?? {}) as Record<string, unknown>
   return {
     theme: isThemeChoice(v.theme) ? v.theme : DEFAULT_APPEARANCE.theme,
     glass: isGlass(v.glass) ? v.glass : DEFAULT_APPEARANCE.glass,
@@ -248,7 +267,7 @@ export function commitTheme(
  * تعيد السجلّ المطبَّق، أو null إن لم يُطبَّق شيء.
  */
 export function syncAccountAppearance(account: unknown, write: ThemeWriter): AppearancePrefs | null {
-  if (!account || typeof account !== "object" || Array.isArray(account)) return null
+  if (!unwrapAppearance(account)) return null
   const prefs = parseAppearance(account)
   const pending = readPending()
   if (!pending) {
@@ -273,7 +292,7 @@ export function syncAccountAppearance(account: unknown, write: ThemeWriter): App
  * تغلبه النسخة المحفوظة والقراءة الحيّة. تعيد السجلّ المطبَّق أو null.
  */
 export function applySnapshotAppearance(snapshot: unknown): AppearancePrefs | null {
-  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null
+  if (!unwrapAppearance(snapshot)) return null
   try {
     if (window.localStorage.getItem(CACHE_KEY) !== null) return null
   } catch {

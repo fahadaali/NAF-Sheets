@@ -51,6 +51,11 @@ async function hubJson(env: Env, hubFetch: HubFetch, path: string, init: Request
   }
 }
 
+/** The record inside naf-id's reply: `GET /api/appearance` answers `{ appearance: { theme, glass, … } }`, not the bare record. */
+function recordOf(body: unknown): Record<string, unknown> | null {
+  return isPlainObject(body) && isPlainObject(body.appearance) ? body.appearance : null
+}
+
 function platformsOf(body: unknown): ShellPlatform[] | null {
   if (!isPlainObject(body) || !Array.isArray(body.platforms)) return null
   return body.platforms.filter(
@@ -76,7 +81,7 @@ export function shellRoutes(options: { hubFetch?: HubFetch } = {}): Hono<AppEnv>
       platforms: platformsOf(rail),
       // The account only. The token claim is a snapshot from sign-in: given as `appearance` it would override a mode
       // the reader chose later, so it travels apart as `snapshot` (naf-appearance.md, applySnapshotAppearance).
-      appearance: isPlainObject(appearance) ? appearance : null,
+      appearance: recordOf(appearance),
       snapshot: isPlainObject(fromToken) ? fromToken : null,
     })
   })

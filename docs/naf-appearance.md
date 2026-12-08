@@ -76,9 +76,15 @@ server»). و`readThemeChoice` و`applyThemeChoice` و`readCachedAppearance` و
 
 | الفعل | الطلب | الجسم |
 |---|---|---|
-| قراءة | `GET /api/appearance?sub=<معرّف القارئ>` | — يعود السجلّ كاملاً |
+| قراءة | `GET /api/appearance?sub=<معرّف القارئ>` | — يعود `{ "appearance": { theme, glass, backdrop, motion } }` |
 | كتابة الوضع | `PUT /api/appearance` | `{ "sub": "…", "theme": "dark" }` |
 
+- **الردّ في غلاف `appearance`.** السجلّ هو قيمة الحقل `appearance` لا الجسم
+  كلّه. خادم المنصة يمرّر `body.appearance` لا `body`. وحتى لو مرّر الغلاف
+  فـ`parseAppearance` و`syncAccountAppearance` يفتحانه؛ وردٌّ بلا أيٍّ من
+  الحقول الأربعة (`{ ok: false }`، جسمٌ فارغ) يُهمل ولا يتحوّل إلى «يتبع
+  النظام». كان تمرير الغلاف إلى `parseAppearance` يعيد الافتراضي عند كل
+  قراءة، فيمحو الوضع الذي اختاره القارئ.
 - **التوثيق:** ترويسة `Authorization: Basic base64(platformId:secret)` —
   معرّف المنصة وسرّها — في الطلبين كليهما. لا في الجسم، لأن `GET` لا جسم له؛
   ولا في الرابط، لأن الرابط يبقى في سجلّات الطلبات. ولا كوكيز. والمسار مستثنى
