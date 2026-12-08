@@ -35,6 +35,7 @@ describe('GET /api/shell', () => {
       home: 'https://app.naflaw.sa',
       platforms: [{ id: 'naf-sheets-test', name: 'أوراق العمل', href: 'https://app.naflaw.sa/go/naf-sheets-test', icon: 'sheet' }],
       appearance: { theme: 'dark', glass: 'medium', backdrop: 'mint', motion: true },
+      snapshot: null,
     })
     expect(hub.seen.map((r) => r.url).sort()).toEqual([
       `https://app.naflaw.sa/api/appearance?sub=${encodeURIComponent(member.id)}`,
@@ -112,24 +113,27 @@ describe('GET /api/shell — the appearance claim (naf-auth v3.5.0)', () => {
     })
   }
 
-  it('falls back on the token claim when the hub cannot be reached', async () => {
+  it('keeps the token claim apart as a snapshot when the hub cannot be reached — never as the account', async () => {
     const hub = fakeHub({})
     const member = await seedMember('viewer')
     const app = createApp({ auth: withClaims({ sub: member.id, appearance: { theme: 'light', glass: 'clear' } }), hubFetch: hub.hubFetch })
     const res = await call(app, 'GET', '/api/shell', { user: member, env: withSecret })
-    expect(await json(res)).toMatchObject({ appearance: { theme: 'light', glass: 'clear' } })
+    expect(await json(res)).toMatchObject({ appearance: null, snapshot: { theme: 'light', glass: 'clear' } })
   })
 
-  it('lets the account override the token snapshot', async () => {
+  it('gives the account as `appearance` and the token claim as `snapshot`', async () => {
     const hub = fakeHub({ 'GET /api/appearance': () => Response.json({ theme: 'dark' }) })
     const member = await seedMember('viewer')
     const app = createApp({ auth: withClaims({ sub: member.id, appearance: { theme: 'light' } }), hubFetch: hub.hubFetch })
-    expect(await json(await call(app, 'GET', '/api/shell', { user: member, env: withSecret }))).toMatchObject({ appearance: { theme: 'dark' } })
+    expect(await json(await call(app, 'GET', '/api/shell', { user: member, env: withSecret }))).toMatchObject({
+      appearance: { theme: 'dark' },
+      snapshot: { theme: 'light' },
+    })
   })
 
   it('gives null when neither the hub nor an older token carries it', async () => {
     const member = await seedMember('viewer')
     const app = createApp({ auth: withClaims({ sub: member.id }), hubFetch: fakeHub({}).hubFetch })
-    expect(await json(await call(app, 'GET', '/api/shell', { user: member, env: withSecret }))).toMatchObject({ appearance: null })
+    expect(await json(await call(app, 'GET', '/api/shell', { user: member, env: withSecret }))).toMatchObject({ appearance: null, snapshot: null })
   })
 })

@@ -74,7 +74,10 @@ export function shellRoutes(options: { hubFetch?: HubFetch } = {}): Hono<AppEnv>
       platformId: c.env.PLATFORM_ID,
       home: c.env.AUTH_ISSUER,
       platforms: platformsOf(rail),
-      appearance: isPlainObject(appearance) ? appearance : isPlainObject(fromToken) ? fromToken : null,
+      // The account only. The token claim is a snapshot from sign-in: given as `appearance` it would override a mode
+      // the reader chose later, so it travels apart as `snapshot` (naf-appearance.md, applySnapshotAppearance).
+      appearance: isPlainObject(appearance) ? appearance : null,
+      snapshot: isPlainObject(fromToken) ? fromToken : null,
     })
   })
 
