@@ -7,11 +7,20 @@
 // this platform's server (GET /api/shell; docs/naf-rail.md,
 // docs/naf-appearance.md). There are no notifications here, so no bell.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link2, Plus, Settings, Sheet, UserRoundCheck, Users } from 'lucide-react'
 import type { CurrentUser, ShellResponse } from '@naf-sheets/shared'
 import { NafLogo } from '@/registry/naf/brand/naf-logo'
-import { applyAppearance, DEFAULT_APPEARANCE, parseAppearance, readCachedAppearance, type AppearancePrefs, type ThemeChoice } from '@/registry/naf/lib/appearance'
+import {
+  applySnapshotAppearance,
+  commitTheme,
+  DEFAULT_APPEARANCE,
+  flushPendingTheme,
+  readCachedAppearance,
+  syncAccountAppearance,
+  type AppearancePrefs,
+  type ThemeChoice,
+} from '@/registry/naf/lib/appearance'
 import { AccountMenu, AppContent, AppHeader, AppMain, AppShell, Breadcrumbs, HeaderEnd, HeaderStart, MenuButton, Page, PanelToggle, Rail, RailItem, ShellBackdrop, type PageWidth } from '@/registry/naf/ui/app-shell'
 import { DialogHost } from '@/registry/naf/ui/dialogs'
 import { PanelRecord } from '@/registry/naf/ui/panel-records'
@@ -57,6 +66,13 @@ export function useNotify(): ShellState['notify'] {
   return useShellState().notify
 }
 
+/** Writes the mode to the account; true only when naf-id confirmed it (`saved`), so a refusal is retried, not swallowed. */
+const writeTheme = (theme: ThemeChoice): Promise<boolean> =>
+  api.setTheme(theme).then(
+    (res) => res.saved,
+    () => false,
+  )
+
 /**
  * Loads the shell once per visit, applies the reader's appearance from the
  * account, and re-reads it when the reader comes back to the page — a mode
@@ -65,6 +81,8 @@ export function useNotify(): ShellState['notify'] {
 export function ShellProvider({ user, children }: { user: CurrentUser | null; children: ReactNode }) {
   const [shell, setShell] = useState<ShellResponse | null>(null)
   const [prefs, setPrefs] = useState<AppearancePrefs>(() => (typeof window === 'undefined' ? DEFAULT_APPEARANCE : readCachedAppearance()))
+  const prefsRef = useRef(prefs)
+  prefsRef.current = prefs
   const [links, setLinks] = useState<LinkSummary[] | null>(null)
   const [linksAttempt, setLinksAttempt] = useState(0)
   const { show, view } = useNotice()
@@ -73,11 +91,11 @@ export function ShellProvider({ user, children }: { user: CurrentUser | null; ch
     api.shell(signal).then(
       (res) => {
         setShell(res)
-        if (res.appearance !== null) {
-          const next = parseAppearance(res.appearance)
-          applyAppearance(next)
-          setPrefs(next)
-        }
+        // The account first (a choice not yet saved there stays applied and is sent again); the sign-in token's
+        // snapshot only for a browser with no saved appearance.
+        const next = syncAccountAppearance(res.appearance, writeTheme) ?? applySnapshotAppearance(res.snapshot)
+        if (next) setPrefs(next)
+        else void flushPendingTheme(writeTheme)
       },
       () => undefined,
     )
@@ -106,14 +124,10 @@ export function ShellProvider({ user, children }: { user: CurrentUser | null; ch
   }, [linksAttempt])
 
   const setTheme = useCallback((theme: ThemeChoice) => {
-    // Applied at once; then written to the account. A failed write keeps the
-    // choice on this page, and the next read brings the account's back.
-    setPrefs((cur) => {
-      const next = { ...cur, theme }
-      applyAppearance(next)
-      return next
-    })
-    api.setTheme(theme).catch(() => undefined)
+    // Applied at once, then written to the account. Until the account confirms
+    // it, the choice stays pending in the browser and wins over a read of the
+    // old value (commitTheme, naf-appearance.md).
+    setPrefs(commitTheme(prefsRef.current, theme, writeTheme))
   }, [])
 
   const value = useMemo<ShellState>(

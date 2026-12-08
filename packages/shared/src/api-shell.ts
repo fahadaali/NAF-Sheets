@@ -17,8 +17,14 @@ export interface ShellResponse {
   home: string
   /** null when the hub could not be reached: the rail shows its ends only. */
   platforms: ShellPlatform[] | null
-  /** The reader's appearance record, unparsed (the web app runs it through parseAppearance); null when unreachable. */
+  /** The reader's appearance record from the account, unparsed (the web app runs it through syncAccountAppearance); null when the hub could not be reached. */
   appearance: unknown
+  /**
+   * The appearance claim of the sign-in token, unparsed. A snapshot from the time of issue, not the account: the web app
+   * applies it only to a browser that has no saved appearance (applySnapshotAppearance). Never put it in `appearance`:
+   * it would overwrite a mode the reader chose after signing in.
+   */
+  snapshot?: unknown
 }
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
@@ -28,7 +34,7 @@ export interface ThemeRequest {
   theme: ThemeChoice
 }
 
-/** `saved: false` when the hub refused or could not be reached: the page keeps the choice, the next read restores the account's. */
+/** `saved: false` when the hub refused or could not be reached: the page keeps the choice as pending and sends it again (commitTheme). */
 export interface ThemeResponse {
   saved: boolean
 }
