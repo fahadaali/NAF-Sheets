@@ -17,6 +17,9 @@ import { Checkbox } from "@/registry/naf/ui/checkbox"
 // بارتفاع md (h-10)، وانحناؤها rounded-sm: عنصر تحكّم. وحلقة التركيز حلقة
 // المربّع نفسه، لا حلقة ثانية على الخانة.
 //
+// وما يلي الاسم — شارة حالةٍ مثلاً — في trailing: يُرسم في آخر الخانة ولا
+// ينكمش، فيُقتطع الاسم الطويل وتبقى الشارة كاملة.
+//
 // الشبكة <fieldset> بـ legend: الخيارات وحدها لا تقول عمّ يُسأل. والعنوان
 // من naf-terms.md.
 
@@ -24,6 +27,8 @@ export interface CheckboxGridOption {
   value: string
   label: React.ReactNode
   icon?: React.ReactNode
+  /** ما يلي الاسم في آخر الخانة، كشارة حالة. لا ينكمش، والاسم هو ما يُقتطع. */
+  trailing?: React.ReactNode
   disabled?: boolean
 }
 
@@ -85,6 +90,7 @@ const CheckboxGrid = React.forwardRef<HTMLFieldSetElement, CheckboxGridProps>(
                 />
                 {option.icon}
                 <span className="truncate">{option.label}</span>
+                {option.trailing ? <span className="ms-auto shrink-0">{option.trailing}</span> : null}
               </label>
             )
           })}

@@ -35,8 +35,16 @@ const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     closeLabel?: string
+    /**
+     * يرسم زرّ الإغلاق X في آخر الرأس. الافتراضي true.
+     * false لنافذةٍ يحتلّ ذلك الموضعَ فيها إجراءٌ آخر، كنافذة معاينة بطاقة
+     * المحفظة في naf-hr (naf-terms.md §١٦-٧). وحينئذٍ يجب أن تحمل النافذة
+     * إغلاقاً ظاهراً من عندها — «إلغاء» داخل DialogClose — كي لا يبقى
+     * القارئ بلا مخرج. ويبقى Escape والنقر خارجها يغلقانها كما هما.
+     */
+    showClose?: boolean
   }
->(({ className, children, closeLabel = "إغلاق", ...props }, ref) => (
+>(({ className, children, closeLabel = "إغلاق", showClose = true, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <div className="pointer-events-none fixed inset-4 z-50 flex items-center justify-center">
@@ -53,17 +61,19 @@ const DialogContent = React.forwardRef<
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          className={cn(
-            "absolute top-4 end-4 inline-flex size-8 items-center justify-center rounded-sm",
-            "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            "focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          )}
-        >
-          <X className="size-5" aria-hidden="true" />
-          <span className="sr-only">{closeLabel}</span>
-        </DialogPrimitive.Close>
+        {showClose && (
+          <DialogPrimitive.Close
+            className={cn(
+              "absolute top-4 end-4 inline-flex size-8 items-center justify-center rounded-sm",
+              "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            )}
+          >
+            <X className="size-5" aria-hidden="true" />
+            <span className="sr-only">{closeLabel}</span>
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </div>
   </DialogPortal>

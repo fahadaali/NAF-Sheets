@@ -302,8 +302,14 @@ export interface RailProps extends React.HTMLAttributes<HTMLElement> {
  */
 export const Rail = React.forwardRef<HTMLElement, RailProps>(
   ({ homeHref, platforms, currentId, mark, children, className, ...props }, ref) => {
-    /* المنصة التي يجري الانتقال إليها. طبقة التنقّل تُعرض ولا تعترض: الرابط
-       لا يُلغى، فالتحويلة تنطلق في لحظة الضغط والطبقة تغطّي انتظارها. */
+    /* المنصة التي يجري الانتقال إليها. والتحويلة تنطلق بعد أول رسمٍ للطبقة
+       لا في لحظة الضغط — إطاران، نحو ثلاثين جزءاً من الثانية، لا يُريان.
+
+       كانت تنطلق في لحظة الضغط والرابط يبقى رابطاً، فتسابق الطبقةَ إلى
+       الشاشة. وفي تطبيق ناف للآيفون — عرض ويبٍ واحد بجلسةٍ محفوظة — يصل
+       التنقّل أسرع من المتصفّح، فكانت الصفحة الجديدة تُفتح قبل أن تُرسم
+       الطبقة أصلاً، أو في منتصف حركتها. والانتظار بعدها لا يُطال: الطبقة
+       تغطّي ما بقي منه كما كانت. قرارٌ من صاحب المشروع. */
     const [switchTo, setSwitchTo] = React.useState<string | null>(null)
 
     /* العودة بزرّ الرجوع تستعيد الصفحة من كاش المتصفّح والطبقة عليها، ولا
@@ -345,15 +351,25 @@ export const Rail = React.forwardRef<HTMLElement, RailProps>(
       }
     }, [menuOpen])
 
-    function onPlatformClick(id: string, event: React.MouseEvent<HTMLAnchorElement>) {
+    function onPlatformClick(
+      id: string,
+      href: string,
+      event: React.MouseEvent<HTMLAnchorElement>
+    ) {
       /* اللسان نفسه وحده: ضغطةٌ بزرّ آخر أو بمُعدِّل تفتح لساناً جديداً ويبقى
          القارئ هنا، وطبقةٌ تظهر له عندئذٍ لا شيء يزيلها. والمنصة المفتوحة
          نفسها لا انتقال إليها. */
       if (event.defaultPrevented || event.button !== 0) return
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       if (id === currentId) return
+      event.preventDefault()
       closeSheet()
       setSwitchTo(id)
+      /* إطاران لا واحد: الأول يُرسم فيه ما كتبه React، والثاني يبدأ بعد أن
+         بلغ ذلك الرسمُ الشاشة. فلا تبدأ التحويلة إلا والطبقة وحركتها قائمتان. */
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => window.location.assign(href))
+      )
     }
 
     return (
@@ -376,7 +392,7 @@ export const Rail = React.forwardRef<HTMLElement, RailProps>(
               label={platform.name}
               current={platform.id === currentId}
               icon={<PlatformIcon icon={platform.icon} name={platform.name} />}
-              onClick={(event) => onPlatformClick(platform.id, event)}
+              onClick={(event) => onPlatformClick(platform.id, platform.href, event)}
             />
           ))}
         </div>
@@ -398,11 +414,13 @@ export const Rail = React.forwardRef<HTMLElement, RailProps>(
               <Grip size={24} aria-hidden="true" />
               <span className="naf-rail-tip">{TERMS.rail}</span>
             </button>
+            {/* يبقى في الشجرة مطويّاً لا مخفيّاً بـ`hidden`: الخروج حركةٌ
+                تكتمل قبل أن يُخفى، والأنماط تتكفّل بذلك من `data-state`. */}
             <ul
               id={menuId}
               className="naf-rail-platforms-panel"
               aria-label={TERMS.rail}
-              hidden={!menuOpen}
+              data-state={menuOpen ? "open" : "closed"}
             >
               {platforms.map((platform) => {
                 const current = platform.id === currentId
@@ -418,7 +436,7 @@ export const Rail = React.forwardRef<HTMLElement, RailProps>(
                           closeSheet()
                           return
                         }
-                        onPlatformClick(platform.id, event)
+                        onPlatformClick(platform.id, platform.href, event)
                       }}
                     >
                       <span className="naf-rail-platforms-icon">
@@ -837,70 +855,70 @@ export function AccountMenu({
         <ChevronDown size={16} className="naf-account-chevron" aria-hidden="true" />
       </button>
 
-      {open ? (
-        <div className="naf-account-menu" role="menu">
-          {/* صدر القائمة يحمل الهوية كاملة: الاسم ثم الدرجة ثم البريد.
-              هنا موضعها لا في الترويسة — يُقرأ عند طلبه. */}
-          <div className="naf-account-menu-header">
-            <div className="naf-account-name">{shown}</div>
-            {role ? <div className="naf-account-role">{role}</div> : null}
-            {/* البريد يخلط لاتينياً بعربية الواجهة، فيُعزل اتجاهه */}
-            {email ? (
-              <bdi className="naf-account-menu-email">{email}</bdi>
-            ) : null}
-          </div>
-
-          <hr className="naf-account-menu-sep" />
-          <div className="naf-account-menu-appearance">
-            <div className="naf-account-menu-email">{TERMS.appearance}</div>
-            {appearance ?? <ThemeToggle value={theme} onValueChange={onThemeChange} />}
-          </div>
-
-          {items.length > 0 ? <hr className="naf-account-menu-sep" /> : null}
-          {items.map((item) =>
-            item.href ? (
-              <a
-                key={item.label}
-                href={item.href}
-                role="menuitem"
-                className="naf-account-menu-item"
-                onClick={() => setOpen(false)}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </a>
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                className="naf-account-menu-item"
-                onClick={() => {
-                  setOpen(false)
-                  item.onSelect?.()
-                }}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            )
-          )}
-
-          <hr className="naf-account-menu-sep" />
-          <button
-            type="button"
-            role="menuitem"
-            className="naf-account-menu-item"
-            onClick={() => {
-              setOpen(false)
-              onLogout()
-            }}
-          >
-            <LogOut size={20} aria-hidden="true" />
-            <span>{TERMS.signOut}</span>
-          </button>
+      {/* تبقى في الشجرة مطويّةً: الخروج حركةٌ تكتمل قبل أن تُخفى، والأنماط
+          تتكفّل بذلك من `data-state` (naf-app-shell.css «طبقاتٌ عابرة»). */}
+      <div className="naf-account-menu" role="menu" data-state={open ? "open" : "closed"}>
+        {/* صدر القائمة يحمل الهوية كاملة: الاسم ثم الدرجة ثم البريد.
+            هنا موضعها لا في الترويسة — يُقرأ عند طلبه. */}
+        <div className="naf-account-menu-header">
+          <div className="naf-account-name">{shown}</div>
+          {role ? <div className="naf-account-role">{role}</div> : null}
+          {/* البريد يخلط لاتينياً بعربية الواجهة، فيُعزل اتجاهه */}
+          {email ? (
+            <bdi className="naf-account-menu-email">{email}</bdi>
+          ) : null}
         </div>
-      ) : null}
+
+        <hr className="naf-account-menu-sep" />
+        <div className="naf-account-menu-appearance">
+          <div className="naf-account-menu-email">{TERMS.appearance}</div>
+          {appearance ?? <ThemeToggle value={theme} onValueChange={onThemeChange} />}
+        </div>
+
+        {items.length > 0 ? <hr className="naf-account-menu-sep" /> : null}
+        {items.map((item) =>
+          item.href ? (
+            <a
+              key={item.label}
+              href={item.href}
+              role="menuitem"
+              className="naf-account-menu-item"
+              onClick={() => setOpen(false)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </a>
+          ) : (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              className="naf-account-menu-item"
+              onClick={() => {
+                setOpen(false)
+                item.onSelect?.()
+              }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          )
+        )}
+
+        <hr className="naf-account-menu-sep" />
+        <button
+          type="button"
+          role="menuitem"
+          className="naf-account-menu-item"
+          onClick={() => {
+            setOpen(false)
+            onLogout()
+          }}
+        >
+          <LogOut size={20} aria-hidden="true" />
+          <span>{TERMS.signOut}</span>
+        </button>
+      </div>
     </div>
   )
 }
