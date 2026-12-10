@@ -24,11 +24,19 @@
    ولا شيء غيرها زجاج: لا الترويسة ولا البطاقات داخل مساحة العمل.
 
    ── التمرير ──
-   على الحاسب الهيكل بارتفاع الشاشة، والذي يتمرّر هو المحتوى داخل مساحة
-   العمل (`.naf-content`) لا النافذة: الشريط واللوحة ثابتان لا يتحرّكان مع
-   الصفحة، والترويسة في أعلى مساحة العمل بلا لصقٍ ولا خلفيةٍ تحجب ما تحتها.
-   وعلى الجوال تعود النافذة تتمرّر، فالمتصفّح يطوي شريط عنوانه ويُظهره كما
-   يتوقّع القارئ.
+   الهيكل بارتفاع الشاشة في كل عرض، والذي يتمرّر هو المحتوى داخل مساحة
+   العمل (`.naf-content`) لا النافذة: الشريط واللوحة والترويسة ثابتة لا
+   تتحرّك مع الصفحة ولا ترتدّ معها. الترويسة جزءٌ من الهيكل لا طبقةٌ لاصقة،
+   والعائم في الهيكل الشريطُ السفليّ على الجوال وحده. ولا ارتدادَ مطّاطيّ
+   للجذر (`overscroll-behavior: none`) فلا تهتزّ الترويسة في غلاف WKWebView.
+
+   ── الحركة ──
+   كل طبقةٍ عابرة — ورقة الأقسام، ولوحة الأقسام على الحاسب، وعمود «منصات
+   ناف»، وقائمة الحساب، ولوحات الترويسة، والحجاب — تدخل وتخرج بالرموز
+   نفسها، ولا تُزال من الشجرة ولا تُخفى بـdisplay:none قبل أن تنتهي حركة
+   خروجها. الأسطح الكبيرة (الورقة، اللوحة، العمود) تدخل في ‎--motion-rise‎
+   وتخرج في ‎--motion-enter‎؛ والصغيرة (الحجاب، قائمة الحساب، لوحات الترويسة)
+   تدخل وتخرج في ‎--motion-enter‎. والمنحنى ‎--motion-ease‎ في الجميع.
    ============================================================ */
 
 /* نقطة الانكسار الوحيدة: 900 بكسل.
@@ -62,12 +70,19 @@
   color: var(--foreground);
 }
 
-/* بقي اسماً لمن يستهلكه: الهيكل بارتفاع الشاشة دائماً على الحاسب منذ 2.0،
-   وعلى الجوال يحبس هذا الصنف التمرير في المحتوى لمن يدير لوحه بنفسه
-   (`naf-content--flush`) — محادثة أو محرّر. */
+/* بقي اسماً لمن يستهلكه: الهيكل بارتفاع الشاشة دائماً في كل عرض، فلا أثر
+   له وإزالته من الشيفرة لا تغيّر شيئاً. */
 .naf-shell--fixed {
   height: 100dvh;
   overflow: hidden;
+}
+
+/* لا ارتدادَ مطّاطيّاً للجذر في صفحةٍ فيها الهيكل: الترويسة جزءٌ من الهيكل
+   الثابت، والارتداد كان يحرّكها في غلاف WKWebView. ومحصورٌ في الصفحة التي
+   فيها الهيكل فلا يمسّ صفحة دخولٍ أو خطأٍ بلا هيكل. */
+:root:has(.naf-shell),
+:root:has(.naf-shell) body {
+  overscroll-behavior: none;
 }
 
 /* ── شريط المنصات ──
@@ -253,10 +268,29 @@
 }
 
 /* مطويّة على الحاسب بزرّ «طيّ اللوحة». لا أثر للطيّ على الجوال: هناك
-   اللوحة ورقةٌ تُفتح من «القائمة». */
+   اللوحة ورقةٌ تُفتح من «القائمة».
+
+   تُطوى بحركة لا بـdisplay:none: هامشها الطرفيّ يصير سالباً بمقدار عرضها
+   والفاصل فتنزلق مساحة العمل إلى مكانها وتغطّي اللوحة، واللوحة تخفت. عرضها
+   لا يتغيّر في أثناء الحركة فلا يعيد نصّها التفافه. ويبقى `visibility` عند
+   الإخفاء مؤجَّلاً حتى تنتهي الحركة، فلا يبلغها Tab بعد الطيّ.
+   تُفتح في ‎--motion-rise‎ وتُطوى في ‎--motion-enter‎ كالورقة على الجوال. */
 @media (width >= 900px) {
+  .naf-sidebar {
+    transition:
+      margin-inline-end var(--motion-rise) var(--motion-ease),
+      opacity var(--motion-rise) var(--motion-ease),
+      visibility 0s;
+  }
+
   .naf-shell.is-panel-collapsed .naf-sidebar {
-    display: none;
+    margin-inline-end: calc((var(--shell-sidebar) + var(--space-3)) * -1);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      margin-inline-end var(--motion-enter) var(--motion-ease),
+      opacity var(--motion-enter) var(--motion-ease),
+      visibility 0s linear var(--motion-enter);
   }
 }
 
@@ -534,9 +568,9 @@
   overflow: clip;
 }
 
-/* الترويسة أعلى مساحة العمل. على الحاسب لا تلتصق — المحتوى تحتها هو
-   الذي يتمرّر — فلا خلفية لها تحجب. وعلى الجوال تلتصق بأعلى الشاشة
-   بخلفية الصفحة المعتمة (أدناه). */
+/* الترويسة أعلى مساحة العمل، جزءٌ من الهيكل في كل عرض: لا تلتصق ولا
+   تعوم — المحتوى تحتها هو الذي يتمرّر. على الحاسب لا خلفية لها (الإطار
+   زجاجها)، وعلى الجوال بخلفية الصفحة المعتمة (أدناه). */
 .naf-header {
   position: relative;
   height: var(--shell-header);
@@ -683,7 +717,7 @@
 /* ── لوحة تنسدل من الترويسة ──
    الإشعارات وما يشبهها. تُثبَّت إلى الترويسة نفسها لا إلى زرّها: الزرّ
    ليس على حافة الترويسة (قائمة الحساب بعده)، فلوحةٌ تنمو من حافته بعرضٍ
-   ثابت تخرج عن الشاشة على 375. والترويسة مُموضَعة (relative على الحاسب وsticky على الجوال) فهي حاضنة الموضع.
+   ثابت تخرج عن الشاشة على 375. والترويسة مُموضَعة (relative) فهي حاضنة الموضع.
 
    لذلك يبقى حاضن الزرّ بلا position — ويُعطى الزرّ نفسه relative إن حمل
    شارة عدّ. والارتفاع من الشاشة الظاهرة لا رقماً: ما يزيد يُمرَّر داخلها. */
@@ -902,6 +936,7 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-6) var(--space-8) var(--space-8);
   container: naf-workspace / inline-size;
 }
@@ -1016,13 +1051,42 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  /* يمتدّ من الخانة صعوداً: القصّ يبدأ من أعلاه وينكشف حتى يبلغه.
-     والقصّ رأسيّ فلا يقلبه الاتجاه. */
-  animation: naf-rail-platforms-grow var(--motion-enter) var(--motion-ease) both;
+}
+
+/* يمتدّ من الخانة صعوداً: القصّ يبدأ من أعلاه وينكشف حتى يبلغه، ويُطوى
+   نزولاً بالطريقة نفسها. والقصّ رأسيّ فلا يقلبه الاتجاه.
+
+   العقد: العمود يبقى في الشجرة، و`data-state` يقول `open` أو `closed`، فتتمّ
+   حركة الخروج قبل أن يُخفى (`visibility` مؤجَّل). ومن لا يضع `data-state`
+   — منصةٌ على العقد القديم تبدّل `hidden` — يبقى له الدخول بحركةٍ والخروج
+   فورياً كما كان. */
+.naf-rail-platforms-panel:not([data-state]) {
+  animation: naf-rail-platforms-grow var(--motion-rise) var(--motion-ease) both;
 }
 
 .naf-rail-platforms-panel[hidden] {
   display: none;
+}
+
+.naf-rail-platforms-panel[data-state='open'] {
+  clip-path: inset(0 0 0 0 round var(--radius-panel));
+  opacity: 1;
+  visibility: visible;
+  transition:
+    clip-path var(--motion-rise) var(--motion-ease),
+    opacity var(--motion-rise) var(--motion-ease),
+    visibility 0s;
+}
+
+.naf-rail-platforms-panel[data-state='closed'] {
+  clip-path: inset(100% 0 0 0 round var(--radius-panel));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    clip-path var(--motion-enter) var(--motion-ease),
+    opacity var(--motion-enter) var(--motion-ease),
+    visibility 0s linear var(--motion-enter);
 }
 
 .naf-rail-platforms-panel::-webkit-scrollbar {
@@ -1088,21 +1152,17 @@
    ============================================================ */
 
 @media (width < 900px) {
-  /* النافذة تعود تتمرّر، والهيكل عمودٌ واحد. والحشو السفلي يحجز مكان
-     الشريط السفلي فلا يختفي آخر المحتوى تحته. */
+  /* الهيكل بارتفاع الشاشة كما على الحاسب، عمودٌ واحد: الترويسة فمساحة
+     المحتوى التي تتمرّر وحدها. النافذة لا تتمرّر — فلا ترتدّ الترويسة ولا
+     يطوي المتصفّح شريطه. وحشو المحتوى السفليّ (أدناه) يحجز مكان الشريط
+     السفلي فلا يختفي آخر المحتوى تحته. */
   .naf-shell {
-    display: block;
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-    padding: 0;
-    padding-block-end: calc(var(--shell-bar) + var(--space-6) + env(safe-area-inset-bottom));
-  }
-
-  .naf-shell--fixed {
-    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
     height: 100dvh;
     overflow: hidden;
+    padding: 0;
   }
 
   /* ── الشريط ينزل أسفل الشاشة ──
@@ -1215,10 +1275,12 @@
     background: var(--border-strong);
   }
 
+  /* تدخل في ‎--motion-rise‎ وتخرج في ‎--motion-enter‎ (الإغلاق أعلاه) —
+     سطحٌ بارتفاع الشاشة يحتاج مدى أطول ليُقرأ دخولُه، وخروجه يقول «انتهى». */
   .naf-sidebar.is-open {
     transform: translateY(0);
     visibility: visible;
-    transition: transform var(--motion-enter) var(--motion-ease), visibility 0s;
+    transition: transform var(--motion-rise) var(--motion-ease), visibility 0s;
   }
 
   .naf-menu-btn {
@@ -1229,12 +1291,25 @@
     display: none;
   }
 
-  .naf-backdrop.is-open {
+  /* الحجاب في الشجرة دائماً على الجوال ويتلاشى: opacity لا display، و
+     visibility مؤجَّلٌ حتى يتمّ التلاشي فلا يلتقط لمساً وهو شفّاف. */
+  .naf-backdrop {
     display: block;
     position: fixed;
     inset: 0;
     z-index: 30;
     background: var(--overlay);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--motion-enter) var(--motion-ease),
+      visibility 0s linear var(--motion-enter);
+  }
+
+  .naf-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--motion-enter) var(--motion-ease), visibility 0s;
   }
 
   /* ── مساحة العمل بلا إطار ──
@@ -1250,11 +1325,9 @@
     overflow: visible;
   }
 
-  /* الترويسة تلتصق بأعلى الشاشة، وشريط الحالة شفّاف في التطبيق المضاف
-     فتمتدّ تحته: الحشو العلويّ من الجهاز والارتفاع يزيد بمقداره. */
+  /* الترويسة أول الهيكل لا طبقةٌ لاصقة، وشريط الحالة شفّاف في التطبيق
+     المضاف فتمتدّ تحته: الحشو العلويّ من الجهاز والارتفاع يزيد بمقداره. */
   .naf-header {
-    position: sticky;
-    top: 0;
     height: calc(var(--shell-header) + env(safe-area-inset-top));
     padding-block-start: env(safe-area-inset-top);
     padding-inline: var(--space-3);
@@ -1273,8 +1346,8 @@
   /* `revert` يعيد الرابط إلى سطريّته فتنحرف خانته — الخانة تبقى عموداً. */
   .naf-rail .naf-rail-item.naf-only-mobile { display: flex; }
 
+  /* المحتوى هو ما يتمرّر هنا أيضاً. */
   .naf-content {
-    overflow-y: visible;
     padding: var(--space-4) var(--space-3);
   }
 
@@ -1284,12 +1357,13 @@
     overflow: hidden;
   }
 
-  .naf-shell--fixed .naf-main {
-    height: 100%;
+  /* مكان الشريط السفلي محجوزٌ في آخر المحتوى — وفي الشاشة التي تدير
+     تمريرها بنفسها أيضاً، فلا يقتطع الشريطُ من محرّر المحادثة. */
+  .naf-content,
+  .naf-content--flush {
+    padding-block-end: calc(var(--shell-bar) + var(--space-6) + env(safe-area-inset-bottom));
   }
 
-  /* لا حشو سفلي هنا: حشو `.naf-shell` يحجز مكان الشريط السفلي، و`.naf-main`
-     بارتفاع ما بقي بعده — فحجزه مرّة ثانية يقتطع من المحادثة مثله فوق محرّرها. */
 
   /* دون نقطة الانكسار: الأيقونة وحدها، والاسم باقٍ تسميةً وتلميحاً */
   .naf-platforms-link {
@@ -1373,12 +1447,67 @@
 /* شيفرون قائمة الحساب رأسيّ — لا يُقلب، ودورانه عند الفتح يبقى دورانه.
    القاعدة أعلاه لا تمسّه (`ChevronDown` ليست في الكتلتين)، وهذا توكيد. */
 
+/* ── طبقاتٌ عابرة من الترويسة: قائمة الحساب ولوحاتها ──
+   دخولٌ وخروجٌ بحركةٍ واحدة، وكلٌّ في ‎--motion-enter‎: أسطحٌ صغيرة.
+
+   العقد: العنصر يبقى في الشجرة، و`data-state` يقول `open` أو `closed`،
+   فيتمّ الخروج قبل أن يُخفى (`visibility` مؤجَّل بمدّته). والإزاحة رأسيّة
+   فلا يقلبها الاتجاه. ومن لا يضع `data-state` — يرسم العنصر شرطاً ويزيله —
+   يبقى له الدخول بحركةٍ عند الرسم والخروج فورياً كما كان. */
+@keyframes naf-layer-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-2) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.naf-account-menu:not([data-state]),
+.naf-header-panel:not([data-state]) {
+  animation: naf-layer-in var(--motion-enter) var(--motion-ease) both;
+}
+
+.naf-account-menu[data-state='open'],
+.naf-header-panel[data-state='open'] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity var(--motion-enter) var(--motion-ease),
+    transform var(--motion-enter) var(--motion-ease),
+    visibility 0s;
+}
+
+.naf-account-menu[data-state='closed'],
+.naf-header-panel[data-state='closed'] {
+  opacity: 0;
+  transform: translateY(calc(var(--space-2) * -1));
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-enter) var(--motion-ease),
+    transform var(--motion-enter) var(--motion-ease),
+    visibility 0s linear var(--motion-enter);
+}
+
 /* الحركة تتبع تفضيل القارئ */
 @media (prefers-reduced-motion: reduce) {
   /* `.is-open` صراحةً: قاعدتها في كتلة الجوال أخصّ من `.naf-sidebar`
-     وحدها، فبدونها تتحرّك الورقة عند الفتح لمن طلب السكون. */
+     وحدها، فبدونها تتحرّك الورقة عند الفتح لمن طلب السكون. وكذلك كل
+     محدِّدٍ أخصّ من اسم صنفه أدناه — الطيّ والحجاب والعقد `data-state` —
+     وإلا غلبته قاعدة الحركة فتحرّك لمن طلب السكون. والإخفاء يبقى: يقع
+     في الحال لا بعد مدّة. */
   .naf-sidebar,
   .naf-sidebar.is-open,
+  .naf-shell.is-panel-collapsed .naf-sidebar,
+  .naf-backdrop,
+  .naf-backdrop.is-open,
+  .naf-account-menu[data-state],
+  .naf-header-panel[data-state],
+  .naf-rail-platforms-panel[data-state],
   .naf-rail-item,
   .naf-rail-tip,
   .naf-account-chevron,
@@ -1391,7 +1520,9 @@
     transition: none;
   }
 
-  .naf-rail-platforms-panel {
+  .naf-rail-platforms-panel:not([data-state]),
+  .naf-account-menu:not([data-state]),
+  .naf-header-panel:not([data-state]) {
     animation: none;
   }
 }

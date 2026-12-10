@@ -30,13 +30,24 @@ import {
 // رابطٌ بـnavLinkClassName. وعناوين المجموعات من المفاتيح الأربعة لا نصٌّ
 // تكتبه المنصة، فلا تُزاد مجموعة ولا يُعاد تسميتها.
 
-export type PanelGroupKey = "content" | "measurement" | "communication" | "system"
+export type PanelGroupKey =
+  | "content"
+  | "measurement"
+  | "communication"
+  // مجموعات naf-hr الثلاث — مسجّلة لها وحدها (naf-terms.md «مجموعات التنقّل»).
+  | "self"
+  | "people"
+  | "operations"
+  | "system"
 
-/** أسماء المجموعات الأربع وترتيبها — naf-terms.md «مجموعات التنقّل». */
+/** أسماء المجموعات وترتيبها — naf-terms.md «مجموعات التنقّل»: الأربع، وقبل «النظام» مجموعات naf-hr الثلاث. */
 const GROUPS: { key: PanelGroupKey; label: string }[] = [
   { key: "content", label: "المحتوى" },
   { key: "measurement", label: "القياس" },
   { key: "communication", label: "التواصل" },
+  { key: "self", label: "خدماتي" },
+  { key: "people", label: "الموظفون" },
+  { key: "operations", label: "العمليات" },
   { key: "system", label: "النظام" },
 ]
 
@@ -83,7 +94,7 @@ export interface SectionPanelProps {
   home?: PanelItem
   /** أقسام العمل بلا عنوان — أربعةٌ أو أقل. */
   sections?: PanelItem[]
-  /** المجموعات الأربع؛ الفارغة لا تظهر. */
+  /** المجموعات المسجّلة؛ الفارغة لا تظهر. */
   groups?: Partial<Record<PanelGroupKey, PanelItem[]>>
   /** قائمةٌ واحدة لسجلّات المستخدم تحت التنقّل، بعنوانٍ من naf-terms.md. */
   records?: { label: string; children: React.ReactNode }

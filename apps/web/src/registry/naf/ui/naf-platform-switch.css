@@ -16,12 +16,22 @@
 
    المُدَد كلها مشتقّة من سلّم الحركة في ‎naf-theme.css‎ — لا مدّة تُكتب
    رقماً هنا:
-     الرحلة بين المركز والمحيط   ضعفُ ‎--motion-rise‎
-     عودة المنصة المفتوحة        ثلاثة أضعاف ‎--motion-rise‎ — أبطأ من خروج
-                                 الجديدة: تُرى وهي تغادر لا تختفي فجأة.
-                                 قرارٌ من صاحب المشروع.
+     ظهور المنصات على المحيط    ‎--motion-enter‎ — كلها معاً لا تباعاً
+     الرحلة بين المركز والمحيط   مرّةٌ ونصفٌ من ‎--motion-rise‎ — للمنصتين
+                                 معاً، تبدآن مع الضغط وتتقاطعان في الطريق
      دورة الدائرة الكاملة        ثمانيةُ أضعاف ‎--motion-breath‎
      النبض حول المنصة الجديدة    ‎--motion-breath‎
+
+   ═══ لماذا ضُغطت ═══
+
+   الطبقة تعيش ما دام الانتظار قائماً ولا تطيله إلا إطارين (‎Rail‎). وكانت
+   الحركة تحتاج نحو ثانيتين: المنصات تظهر تباعاً في نصف ثانية، والجديدة لا
+   تبدأ رحلتها إلا بعد ثلثي ثانية، والمفتوحة تعود في ثلاثة أضعاف ‎--motion-rise‎.
+   وفي تطبيق ناف للآيفون يصل التنقّل أسرع من ذلك، فكانت الصفحة الجديدة
+   تقطع الحركة في منتصفها: بعض المنصات ظاهرة وبعضها لم يظهر بعد، والجديدة
+   لم تبلغ المركز. فصار ما يقوله الانتقال — المنصة الجديدة في المركز — يتمّ
+   في نحو ثمانية أعشار الثانية، وما بعده نبضٌ ودوران لا يضرّه أن يُقطع.
+   وسقط معه «عودة المفتوحة أبطأ من خروج الجديدة». قرارٌ من صاحب المشروع.
 
    والسطح زجاجٌ فوق الشاشة المفتوحة نفسها — لا خلفيةٌ جديدة: ‎--glass‎ مع
    ‎--glass-filter‎ ولمعته، بمستوى الزجاج الذي اختاره القارئ في حسابه،
@@ -37,8 +47,7 @@
   --naf-switch-chip: var(--space-12);
   --naf-switch-size: min(78vmin, calc(var(--space-12) * 11));
   --naf-switch-r: calc(var(--naf-switch-size) / 2 - var(--naf-switch-chip) / 2);
-  --naf-switch-travel: calc(var(--motion-rise) * 2);
-  --naf-switch-leave: calc(var(--motion-rise) * 3);
+  --naf-switch-travel: calc(var(--motion-rise) * 1.5);
   --naf-switch-turn: calc(var(--motion-breath) * 8);
   /* الأيقونة في المركز أكبر منها على المحيط — المقياس لا مقاسٌ ثانٍ. */
   --naf-switch-focus: 2.25;
@@ -103,35 +112,31 @@
   animation: naf-switch-spin var(--naf-switch-turn) linear infinite reverse;
 }
 
-/* ── المنصات الأخرى: تظهر على المحيط تباعاً بترتيبها ── */
+/* ── المنصات الأخرى: تظهر على المحيط معاً مع الطبقة ──
+   معاً لا تباعاً: التتابع كان يترك آخرها غائباً حين يصل التنقّل سريعاً. */
 
 .naf-switch-slot--rest {
-  animation: naf-switch-appear var(--motion-rise) var(--motion-ease) both;
-  animation-delay: calc(var(--motion-rise) * var(--naf-switch-i) / var(--naf-switch-n));
+  animation: naf-switch-appear var(--motion-enter) var(--motion-ease) both;
 }
 
 /* ── المنصة المفتوحة: من المركز إلى موضعها، تخفت وتصغر ── */
 
 .naf-switch-slot--from {
-  animation: naf-switch-return var(--naf-switch-leave) var(--motion-ease) both;
-  animation-delay: calc(var(--motion-rise) / 2);
+  animation: naf-switch-return var(--naf-switch-travel) var(--motion-ease) both;
 }
 
 /* ── المنصة الجديدة: من موضعها إلى المركز، تكبر وتضيء ──
-   تبدأ ما إن تبدأ الأولى رحلتها — بعد ربع عودتها، فتتقاطعان في الطريق
-   لا تتعاقبان. */
+   تبدأ مع الأولى في اللحظة نفسها، فتتقاطعان في الطريق لا تتعاقبان. */
 
 .naf-switch-slot--to {
   z-index: 1;
   animation: naf-switch-depart var(--naf-switch-travel) var(--motion-ease) both;
-  animation-delay: calc(var(--motion-rise) / 2 + var(--naf-switch-leave) / 4);
 }
 
 .naf-switch-slot--to .naf-switch-chip {
   animation:
     naf-switch-spin var(--naf-switch-turn) linear infinite reverse,
     naf-switch-light var(--naf-switch-travel) var(--motion-ease) both;
-  animation-delay: 0s, calc(var(--motion-rise) / 2 + var(--naf-switch-leave) / 4);
 }
 
 /* نبضٌ حول المنصة الجديدة بعد وصولها — الانتظار قائم، والحلقة تقول ذلك.
@@ -144,7 +149,7 @@
   border: 1px solid var(--foreground);
   opacity: 0;
   animation: naf-switch-ripple var(--motion-breath) var(--motion-ease) infinite;
-  animation-delay: calc(var(--motion-rise) / 2 + var(--naf-switch-leave) / 4 + var(--naf-switch-travel));
+  animation-delay: var(--naf-switch-travel);
 }
 
 /* ── المركز نفسه حين يكون هو المفتوح: أيقونته تخفت حيث هي ── */
@@ -152,8 +157,7 @@
 .naf-switch-home {
   width: var(--naf-switch-chip);
   height: var(--naf-switch-chip);
-  animation: naf-switch-fade var(--naf-switch-leave) var(--motion-ease) both;
-  animation-delay: calc(var(--motion-rise) / 2);
+  animation: naf-switch-fade var(--naf-switch-travel) var(--motion-ease) both;
 }
 
 .naf-switch-home .naf-switch-chip {
